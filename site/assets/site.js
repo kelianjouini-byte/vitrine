@@ -240,7 +240,7 @@
       }
       blocks.forEach(b => {
         const num = b.querySelector('.fo-num');
-        if (num) num.innerHTML = `<b>${left}</b> ${left > 1 ? 'places restantes' : 'place restante'} sur 15`;
+        if (num) num.innerHTML = `<b>${left}</b> ${left > 1 ? 'places restantes' : 'place restante'}`;
         b.querySelectorAll('.fo-bar i').forEach((dot, i) => dot.classList.toggle('x', i >= left));
         const when = b.querySelector('.fo-when');
         if (when) when.textContent = 'Compteur en direct';
