@@ -1,0 +1,205 @@
+/* Site de présentation Vitrine : animation de l'accueil (la photo à glisser dans le post) et apparitions au défilement. */
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const params = new URLSearchParams(location.search);
+  const $ = id => document.getElementById(id);
+
+  /* ---------- Apparitions au défilement ---------- */
+  const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: .12 });
+  document.querySelectorAll('.rv').forEach(el => io.observe(el));
+  if (params.has('tout')) document.querySelectorAll('.rv').forEach(el => el.classList.add('in'));
+
+  /* ---------- Accueil : la photo à glisser (seulement sur la page d'accueil) ---------- */
+  const box0 = $('stageBox'), stage = $('stage');
+  if (!box0 || !stage) return;
+
+  /* Les commerces qui tournent : images dessinées en 3D (pas de vraies photos). */
+  const SHOPS = [
+    { key: 'fleuriste', trade: 'Fleuriste', handle: 'fleursdemarie', city: 'Aix-en-Provence',
+      lines: ['Le bouquet de', 'la semaine est arrivé : pivoines,', 'marguerites et eucalyptus.', 'Il vous attend en boutique.'],
+      tags: ['#aixenprovence', '#fleuristeaix'], who: 'claire.aix', said: 'Magnifique ! Je passe demain.', likes: 128, views: 1240 },
+    { key: 'boulangerie', trade: 'Boulangerie', handle: 'lefournil.toulouse', city: 'Toulouse',
+      lines: ['Les baguettes', 'tradition sortent du four chaque', 'heure, croustillantes et tièdes.', 'Elles vous attendent au comptoir.'],
+      tags: ['#toulouse', '#boulangerietoulouse'], who: 'julien.tlse', said: 'La meilleure baguette du quartier.', likes: 214, views: 1870 },
+    { key: 'caviste', trade: 'Caviste', handle: 'lacavedepaul', city: 'Marseille',
+      lines: ['Nouvel arrivage :', 'un rouge du Luberon, souple et', 'fruité, parfait pour l’hiver. On', 'vous le fait goûter en boutique.'],
+      tags: ['#marseille', '#cavistemarseille'], who: 'sophie.mrs', said: 'Je note pour samedi soir !', likes: 96, views: 980 },
+    { key: 'boucherie', trade: 'Boucherie', handle: 'boucheriemartin', city: 'Lyon',
+      lines: ['La côte de bœuf', 'persillée est prête pour le', 'week-end. Tendre, à griller.', 'Réservez la vôtre en boutique.'],
+      tags: ['#lyon', '#boucherielyon'], who: 'marc.lyon', said: 'On la prend dimanche !', likes: 167, views: 1530 },
+  ];
+  const photo = k => `/img/photo-${k}.jpg`, shopImg = k => `/img/boutique-${k}.jpg`;
+  SHOPS.forEach(d => { new Image().src = photo(d.key); new Image().src = shopImg(d.key); }); // déjà chargées quand elles tournent
+
+  /* ---------- Le téléphone, de face et en grand ---------- */
+  const K = 1.62, PX = 268, PY = 14;
+  const phone = $('phone');
+  phone.style.left = PX + 'px'; phone.style.top = PY + 'px';
+  phone.style.transform = `scale(${K})`;
+  const ph = (u, v) => [PX + u * K, PY + v * K];
+  Object.assign($('gshadow').style, { left: (PX - 20) + 'px', top: (PY + 420 * K - 30) + 'px', width: (212 * K + 40) + 'px', height: '70px' });
+
+  /* ---------- Mise à l'échelle ---------- */
+  let sc = 1;
+  const fit = () => { sc = box0.clientWidth / 620; stage.style.transform = `scale(${sc})`; };
+  fit(); addEventListener('resize', fit);
+
+  /* ---------- La photo à faire glisser ---------- */
+  const card = $('photoCard'), hint = $('dragHint'), replay = $('replay');
+  const frameEl = phone.querySelector('.frame');
+  const CW = 150;
+  const home = [30, 250];
+  const homeT = `translate(${home[0]}px, ${home[1]}px) rotate(-7deg)`;
+  const fr0 = ph(9, 9 + 68), frW = 194 * K, frH = 150 * K;
+  const endT = `translate(${fr0[0]}px, ${fr0[1]}px) scale(${frW / CW}, ${frH / CW})`;
+  Object.assign(hint.style, { left: '40px', top: (home[1] + CW + 34) + 'px' });
+  Object.assign(replay.style, { left: '40px', top: (home[1] + CW + 30) + 'px' });
+  stage.style.setProperty('--hx0', (home[0] + CW / 2 - 24) + 'px');
+  stage.style.setProperty('--hy0', (home[1] + CW / 2 - 24) + 'px');
+  stage.style.setProperty('--hx1', (fr0[0] + frW / 2 - 24) + 'px');
+  stage.style.setProperty('--hy1', (fr0[1] + frH / 2 - 24) + 'px');
+
+  let cur = 0, rotTimer = null;
+  const applyShop = i => {
+    const d = SHOPS[i];
+    $('cardPic').src = photo(d.key); $('framePic').src = photo(d.key);
+    $('cardPic').alt = `Photo d'exemple : ${d.trade.toLowerCase()}`;
+    const scene = $('shopScene'); scene.src = shopImg(d.key);
+    $('pcTag').textContent = d.trade; $('sHandle').textContent = d.handle; $('sCity').textContent = d.city;
+    const ls = document.querySelectorAll('#caption .cap-line');
+    ls[0].innerHTML = `<b>${d.handle}</b> ${d.lines[0]}`; for (let k = 1; k < 4; k++) ls[k].textContent = d.lines[k];
+    $('tag1').textContent = d.tags[0]; $('tag2').textContent = d.tags[1];
+    $('cmName').textContent = d.who; $('cmText').textContent = d.said;
+  };
+  const nextShop = () => {
+    cur = (cur + 1) % SHOPS.length;
+    card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap');
+    $('shopScene').classList.add('fade');
+    setTimeout(() => { applyShop(cur); $('shopScene').classList.remove('fade'); }, 240);
+  };
+  const startRotation = () => { stopRotation(); if (!reduce) rotTimer = setInterval(nextShop, 3600); };
+  const stopRotation = () => { clearInterval(rotTimer); rotTimer = null; };
+
+  /* ---------- Ce qui se passe une fois la photo posée ---------- */
+  const likesTxt = $('likesTxt'), cL = $('cLikes'), cV = $('cViews'), hearts = $('hearts');
+  let timers = [], counting;
+  const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const add = c => stage.classList.add(c);
+  const count = (to1, to2, dur) => {
+    const t0 = performance.now();
+    cancelAnimationFrame(counting);
+    const tick = now => {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      cL.textContent = Math.round(to1 * e); cV.textContent = Math.round(to2 * e).toLocaleString('fr-FR');
+      likesTxt.textContent = Math.round(to1 * e) + ' j’aime';
+      if (p < 1) counting = requestAnimationFrame(tick);
+    };
+    counting = requestAnimationFrame(tick);
+  };
+  const burst = () => {
+    const origin = ph(20, 9 + 68 + 150 + 12);
+    for (let i = 0; i < 10; i++) {
+      const h = document.createElementNS(NS, 'svg');
+      h.setAttribute('viewBox', '0 0 24 24'); h.classList.add('fheart');
+      h.innerHTML = '<use href="#i-heart-f"/>';
+      h.style.left = (origin[0] + (Math.random() * 30 - 15)) + 'px';
+      h.style.top = (origin[1] + (Math.random() * 16)) + 'px';
+      h.style.setProperty('--dx1', (Math.random() * 30 - 15) + 'px');
+      h.style.setProperty('--dx2', (Math.random() * 140 - 50) + 'px');
+      h.style.setProperty('--rot', (Math.random() * 40 - 20) + 'deg');
+      h.style.animationDelay = (i * 0.15) + 's';
+      if (i % 3 === 1) h.style.color = '#D96B61';
+      hearts.appendChild(h);
+      setTimeout(() => h.remove(), 4400 + i * 150);
+    }
+  };
+  const reset = () => {
+    timers.forEach(clearTimeout); timers = [];
+    stage.className = 'stage ready';
+    card.className = 'photo-card idle';
+    card.style.transition = 'none'; card.style.opacity = 1; card.style.transform = homeT;
+    startRotation();
+    cL.textContent = 0; cV.textContent = 0; likesTxt.innerHTML = '&nbsp;';
+    const quick = document.querySelectorAll('.cap-line, .tag, .published, .publish, .chip, .frame-photo, .frame-empty');
+    quick.forEach(e => e.style.transition = 'none');
+    void card.offsetWidth; card.style.transition = '';
+    quick.forEach(e => e.style.transition = '');
+  };
+  const final = () => {
+    stage.classList.remove('ready'); card.style.opacity = 0;
+    ['lit', 'glowoff', 'l1', 'l2', 'l3', 'l4', 'tags-on', 'done', 'social', 'social2', 'ended'].forEach(add);
+    const D = SHOPS[cur]; cL.textContent = D.likes; cV.textContent = D.views.toLocaleString('fr-FR'); likesTxt.textContent = D.likes + ' j’aime';
+  };
+  let busy = false;
+  const play = () => {
+    busy = true; stopRotation();
+    const D = SHOPS[cur];
+    stage.classList.remove('ready');
+    card.classList.remove('idle', 'dragging'); card.classList.add('flying');
+    card.style.transform = endT;
+    at(650, () => { add('lit'); card.style.opacity = 0; });
+    at(1200, () => add('writing-on'));
+    at(2100, () => { stage.classList.remove('writing-on'); add('l1'); add('glowoff'); });
+    at(2600, () => add('l2'));
+    at(3100, () => add('l3'));
+    at(3600, () => add('l4'));
+    at(4100, () => add('tags-on'));
+    at(5000, () => add('press'));
+    at(5300, () => { stage.classList.remove('press'); add('done'); });
+    at(5900, () => { add('social'); count(D.likes, D.views, 2600); burst(); });
+    at(7200, () => { add('social2'); burst(); });
+    at(8600, () => { add('ended'); busy = false; });
+    at(13500, () => { if (stage.classList.contains('ended') && !busy) { cur = (cur + 1) % SHOPS.length; applyShop(cur); reset(); } });
+  };
+  replay.addEventListener('click', () => { if (!busy) { timers.forEach(clearTimeout); cur = (cur + 1) % SHOPS.length; applyShop(cur); reset(); } });
+
+  // glisser-déposer (souris et doigt)
+  let drag = null;
+  const overFrame = (x, y) => {
+    const cx = x + CW / 2, cy = y + CW / 2, m = 40;
+    return cx > fr0[0] - m && cx < fr0[0] + frW + m && cy > fr0[1] - m && cy < fr0[1] + frH + m;
+  };
+  card.addEventListener('pointerdown', ev => {
+    if (busy || stage.classList.contains('ended')) return;
+    ev.preventDefault();
+    card.setPointerCapture(ev.pointerId); stopRotation(); card.classList.remove('swap');
+    drag = { sx: ev.clientX, sy: ev.clientY, x: home[0], y: home[1], moved: false };
+    card.classList.remove('idle'); card.classList.add('dragging');
+    stage.classList.remove('ready');
+  });
+  card.addEventListener('pointermove', ev => {
+    if (!drag) return;
+    const dx = (ev.clientX - drag.sx) / sc, dy = (ev.clientY - drag.sy) / sc;
+    if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
+    drag.x = home[0] + dx; drag.y = home[1] + dy;
+    card.style.transform = `translate(${drag.x}px, ${drag.y}px) rotate(${Math.max(-10, Math.min(10, dx / 30))}deg) scale(1.04)`;
+    frameEl.classList.toggle('target', overFrame(drag.x, drag.y));
+  });
+  const drop = () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    frameEl.classList.remove('target');
+    card.classList.remove('dragging');
+    if (!d.moved || overFrame(d.x, d.y)) play();   // un simple toucher marche aussi
+    else { card.style.transform = homeT; card.classList.add('idle'); stage.classList.add('ready'); startRotation(); }
+  };
+  card.addEventListener('pointerup', drop);
+  card.addEventListener('pointercancel', drop);
+  card.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && !busy && !stage.classList.contains('ended')) { ev.preventDefault(); play(); } });
+
+  // pour les captures : ?commerce=0..3 fige un commerce, ?etape=1..4 fige un moment
+  const etape = params.get('etape');
+  if (params.has('commerce')) cur = +params.get('commerce') % SHOPS.length;
+  applyShop(cur);
+  reset();
+  if (params.has('commerce') || etape !== null) stopRotation();
+  if (etape !== null) {
+    const e = +etape;
+    if (e === 1) { stage.classList.remove('ready'); card.classList.remove('idle'); card.classList.add('dragging'); card.style.transition = 'none';
+      card.style.transform = `translate(${fr0[0] - 60}px, ${fr0[1] + 10}px) rotate(4deg) scale(1.04)`; frameEl.classList.add('target'); }
+    if (e === 2) { stage.classList.remove('ready'); card.style.opacity = 0; ['lit', 'l1', 'l2', 'glowoff'].forEach(add); }
+    if (e === 3) { stage.classList.remove('ready'); card.style.opacity = 0; ['lit', 'glowoff', 'l1', 'l2', 'l3', 'l4', 'tags-on'].forEach(add); }
+    if (e >= 4) { final(); burst(); }
+  }
+})();
