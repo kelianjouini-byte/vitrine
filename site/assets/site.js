@@ -221,3 +221,30 @@
     if (e >= 4) { final(); burst(); }
   }
 })();
+
+// Offre fondateur : le compteur lit le vrai nombre de places restantes (le même que l'appli).
+// Si la lecture échoue, le chiffre écrit dans la page reste affiché.
+(() => {
+  const blocks = document.querySelectorAll('.founder-offer');
+  if (!blocks.length || !window.fetch) return;
+  const URL = 'https://fcnkaomxrmcprqrmpycu.supabase.co/rest/v1/rpc/founder_places_left';
+  const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZjbmthb214cm1jcHJxcm1weWN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1NzMwNzYsImV4cCI6MjEwOTE0OTA3Nn0.zyqASi9YUs-DJyW4TslLIxJe7XXci5Q7-6aosY3u0uQ'; // clé publique (déjà dans l'appli web)
+  fetch(URL, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: '{}' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(left => {
+      if (typeof left !== 'number' || left < 0 || left > 15) return;
+      if (left === 0) {
+        blocks.forEach(b => (b.style.display = "none"));
+        document.querySelectorAll('.fo-after').forEach(p => (p.style.display = "none"));
+        return;
+      }
+      blocks.forEach(b => {
+        const num = b.querySelector('.fo-num');
+        if (num) num.innerHTML = `<b>${left}</b> ${left > 1 ? 'places restantes' : 'place restante'} sur 15`;
+        b.querySelectorAll('.fo-bar i').forEach((dot, i) => dot.classList.toggle('x', i >= left));
+        const when = b.querySelector('.fo-when');
+        if (when) when.textContent = 'Compteur en direct';
+      });
+    })
+    .catch(() => {});
+})();
