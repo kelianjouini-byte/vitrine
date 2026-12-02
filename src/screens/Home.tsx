@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Pressable, Text, View, type ScrollViewInstance } from 'react-native';
 import { Body, Button, Card, Chevron, DateTile, IconTile, Label, Notice, Title } from '../components/ui';
 import { takePhoto, takePhotos, takeVideo, takeVideos } from '../lib/photo';
 import { accountState, FriendlyError } from '../lib/api';
@@ -17,6 +17,7 @@ import { Platform } from 'react-native';
 import { PersonIcon, SendIcon } from '../components/icons';
 import { Bar, PointsPill } from '../components/PointsScene';
 import { frNumber, levelOf, postsLeft } from '../lib/points';
+import { DecorScroll, SeasonDecor, useSeason } from '../components/SeasonDecor';
 
 export function Home({ open = false }: { open?: boolean } = {}) {
   const { business, posts, connections, go, billing, team, isPatron } = useApp();
@@ -53,6 +54,10 @@ export function Home({ open = false }: { open?: boolean } = {}) {
   const level = points ? levelOf(points.mine) : null;
   // Petit téléphone : quand les choix Photo / Vidéo s'ouvrent, on les fait remonter à l'écran.
   const scroll = useRef<ScrollViewInstance>(null);
+  // Thème de fête (Noël, Pâques...) : déco de l'accueil, qui suit un peu le défilement.
+  const season = useSeason();
+  const scrollY = useMemo(() => new Animated.Value(0), []);
+  const onScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' }), [scrollY]);
   const [publishY, setPublishY] = useState(0);
   useEffect(() => { if (choosing) setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, publishY - 8), animated: true }), 60); }, [choosing, publishY]);
 
@@ -119,11 +124,13 @@ export function Home({ open = false }: { open?: boolean } = {}) {
   }
 
   return (
-    <ScrollView ref={scroll} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 24 }}>
+    <DecorScroll.Provider value={season ? scrollY : null}>
+    <Animated.ScrollView ref={scroll as never} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 24 }}>
+      <SeasonDecor active={season} zone="top" />
       <ShopSwitcher />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <Body size={17} style={{ color: colors.greenDark, fontWeight: '600' }}>Bonjour {team?.firstName ?? b.ownerFirstName}</Body>
+          <Body size={17} style={{ color: colors.greenDark, fontWeight: '600' }}>{season?.season.greeting ?? 'Bonjour'} {team?.firstName ?? b.ownerFirstName}</Body>
           <Title size={30}>{b.businessName}</Title>
           {trialLeft !== null && trialLeft > TRIAL_REPORT_DAYS_BEFORE && (
             <Body soft size={15} style={{ marginTop: 2 }}>{`Essai gratuit : encore ${trialLeft} jours`}</Body>
@@ -191,6 +198,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
       <Pressable onPress={() => setChoosing((c) => !c)} accessibilityRole="button" accessibilityLabel="Publier : une photo ou une vidéo" accessibilityState={{ expanded: choosing }}
         style={({ pressed }) => ({ alignItems: 'center', gap: 8, paddingVertical: 14, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
         <PhotoButton />
+        {/* Centre du gros bouton : 14 (marge) + 75 (moitié du bouton). */}
+        <SeasonDecor active={season} zone="button" style={{ top: 89, left: -20, right: -20 }} />
         <Text style={{ color: colors.greenDark, fontSize: 23, fontWeight: '700', fontFamily: fonts.body, marginTop: 6 }}>Publier</Text>
         <Body soft size={16}>{choosing ? 'Que voulez-vous montrer ?' : 'Touchez le bouton pour commencer'}</Body>
       </Pressable>
@@ -232,6 +241,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
         </Card>
       )}
 
+      <View>
       <Card onPress={() => go({ name: 'ideas' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <IconTile><BulbIcon size={24} color={colors.green} /></IconTile>
         <View style={{ flex: 1 }} accessible accessibilityLabel="Je ne sais pas quoi poster : voir 3 idées">
@@ -240,6 +250,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
         </View>
         <Chevron />
       </Card>
+      <SeasonDecor active={season} zone="card" style={{ left: -20, right: -20 }} />
+      </View>
 
       {photoError && (
         <View style={{ gap: 10 }}>
@@ -337,6 +349,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
           </Card>
         )}
       </View>
-    </ScrollView>
+    </Animated.ScrollView>
+    </DecorScroll.Provider>
   );
 }

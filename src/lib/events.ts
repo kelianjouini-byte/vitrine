@@ -73,6 +73,16 @@ export function mothersDay(year: number): Date {
   return sameDay(lastSundayMay, pentecost) ? nthWeekday(year, 6, 0, 1) : lastSundayMay;
 }
 
+/** Fête des pères : 3e dimanche de juin. */
+export function fathersDay(year: number): Date {
+  return nthWeekday(year, 6, 0, 3);
+}
+
+/** Black Friday : le lendemain du 4e jeudi de novembre. */
+export function blackFriday(year: number): Date {
+  return addDays(nthWeekday(year, 11, 4, 4), 1);
+}
+
 /** Épiphanie en France : dimanche entre le 2 et le 8 janvier. */
 export function epiphany(year: number): Date {
   return nthWeekday(year, 1, 0, 1).getDate() === 1 ? d(year, 1, 8) : nthWeekday(year, 1, 0, 1);
@@ -129,7 +139,7 @@ export function eventsForYear(year: number, postalCode?: string): CommercialEven
   const easter = easterSunday(year);
   const winter = winterSales(year);
   const summer = summerSales(year);
-  const blackFriday = addDays(nthWeekday(year, 11, 4, 4), 1);
+  const bf = blackFriday(year);
   const salesNote = salesNoteFor(postalCode);
 
   const list: Omit<CommercialEvent, 'id' | 'key'>[] = [
@@ -149,7 +159,7 @@ export function eventsForYear(year: number, postalCode?: string): CommercialEven
     { name: 'Fête du Travail', date: d(year, 5, 1), category: 'fete', emoji: '🌿', description: 'Le muguet porte-bonheur.', notifyDaysBefore: 5, strategy: 'Vos brins de muguet (ou un mot sur vos horaires si vous les avez précisés).', relevantFor: ['fleuriste', 'jardinerie'] },
     { name: 'Saint-Honoré', date: d(year, 5, 16), category: 'fete', emoji: '🥐', description: 'Le 16 mai, la fête des boulangers et pâtissiers.', notifyDaysBefore: 5, strategy: 'Montrez votre fournil et votre équipe.', relevantFor: ['boulangerie', 'patisserie'] },
     { name: 'Fête des mères', date: mothersDay(year), category: 'fete', emoji: '🌸', description: 'Gâtez toutes les mamans.', notifyDaysBefore: 12, strategy: 'Vos plus belles créations pour les mamans.', relevantFor: [...GIFTS, 'restaurant', 'jardinerie', 'traiteur'] },
-    { name: 'Fête des pères', date: nthWeekday(year, 6, 0, 3), category: 'fete', emoji: '👔', description: 'Un cadeau pour papa.', notifyDaysBefore: 10, strategy: 'Une idée cadeau pour les papas.', relevantFor: ['caviste', 'chocolatier', 'vetements', 'chaussures', 'coiffure', 'barbier', 'artisan', 'restaurant', 'epicerie', 'boucherie', 'fromagerie', 'bijouterie', 'cadeaux', 'librairie'] },
+    { name: 'Fête des pères', date: fathersDay(year), category: 'fete', emoji: '👔', description: 'Un cadeau pour papa.', notifyDaysBefore: 10, strategy: 'Une idée cadeau pour les papas.', relevantFor: ['caviste', 'chocolatier', 'vetements', 'chaussures', 'coiffure', 'barbier', 'artisan', 'restaurant', 'epicerie', 'boucherie', 'fromagerie', 'bijouterie', 'cadeaux', 'librairie'] },
     { name: 'Fête de la musique', date: d(year, 6, 21), category: 'saison', emoji: '🎶', description: "Le premier soir de l'été.", notifyDaysBefore: 5, strategy: "Une ambiance d'été dans votre boutique.", relevantFor: ['restaurant', 'caviste', 'epicerie', 'bar'] },
     { name: "Soldes d'été", date: summer.start, endDate: summer.end, category: 'soldes', emoji: '☀️', description: '4 semaines de soldes.', notifyDaysBefore: 5, strategy: 'Annoncez vos soldes (avec vos vrais pourcentages).', relevantFor: SALES, note: salesNote },
     { name: 'Saint-Fiacre', date: d(year, 8, 30), category: 'fete', emoji: '🌻', description: 'Le 30 août, la fête des jardiniers.', notifyDaysBefore: 5, strategy: 'Vos plantes et vos conseils de fin d\'été.', relevantFor: ['jardinerie', 'fleuriste'] },
@@ -160,8 +170,8 @@ export function eventsForYear(year: number, postalCode?: string): CommercialEven
     { name: 'Toussaint', date: d(year, 11, 1), category: 'religieux', emoji: '🌼', description: 'Chrysanthèmes et compositions.', notifyDaysBefore: 10, strategy: 'Vos compositions pour la Toussaint.', relevantFor: ['fleuriste', 'jardinerie'] },
     { name: 'Movember', date: d(year, 11, 1), endDate: d(year, 11, 30), category: 'saison', emoji: '🥸', description: 'Le mois de la moustache.', notifyDaysBefore: 5, strategy: 'Vos plus belles moustaches et barbes.', relevantFor: ['barbier'] },
     { name: 'Beaujolais nouveau', date: nthWeekday(year, 11, 4, 3), category: 'saison', emoji: '🍇', description: 'Le 3e jeudi de novembre.', notifyDaysBefore: 7, strategy: 'Vos bouteilles et une idée d\'accord.', relevantFor: ['caviste', 'restaurant', 'epicerie', 'bar', 'fromagerie'] },
-    { name: 'Black Friday', date: blackFriday, category: 'commercial', emoji: '🛍️', description: 'Le grand jour des bonnes affaires.', notifyDaysBefore: 10, strategy: 'Seulement si vous faites une vraie offre : annoncez-la.', relevantFor: RETAIL },
-    { name: 'Cyber Monday', date: addDays(blackFriday, 3), category: 'commercial', emoji: '💻', description: 'Le lundi après le Black Friday.', notifyDaysBefore: 5, strategy: 'Rappelez vos offres si vous en avez.', relevantFor: ['vetements', 'artisan'] },
+    { name: 'Black Friday', date: bf, category: 'commercial', emoji: '🛍️', description: 'Le grand jour des bonnes affaires.', notifyDaysBefore: 10, strategy: 'Seulement si vous faites une vraie offre : annoncez-la.', relevantFor: RETAIL },
+    { name: 'Cyber Monday', date: addDays(bf, 3), category: 'commercial', emoji: '💻', description: 'Le lundi après le Black Friday.', notifyDaysBefore: 5, strategy: 'Rappelez vos offres si vous en avez.', relevantFor: ['vetements', 'artisan'] },
     { name: 'Saint-Nicolas', date: d(year, 12, 6), category: 'fete', emoji: '🎅', description: "Le 6 décembre, fêté surtout dans l'Est et le Nord.", notifyDaysBefore: 7, strategy: 'Vos pains d\'épices, chocolats ou cadeaux pour les enfants.', relevantFor: ['chocolatier', 'boulangerie', 'patisserie', 'jouets'] },
     { name: 'Noël', date: d(year, 12, 25), category: 'fete', emoji: '🎄', description: 'La période la plus importante de l\'année.', notifyDaysBefore: 21, strategy: 'Vos idées cadeaux et vos créations de fêtes.', relevantFor: 'all' },
     { name: 'Réveillon', date: d(year, 12, 31), category: 'fete', emoji: '🎉', description: 'La dernière soirée de l\'année.', notifyDaysBefore: 7, strategy: 'Tout pour une belle soirée.', relevantFor: [...FOOD, ...FRESH, 'fleuriste', 'bar', ...BOOKINGS] },

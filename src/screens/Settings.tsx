@@ -142,6 +142,14 @@ export function Settings() {
         {!notificationsSupported && <Notice tone="orange" title="Sur la version internet, les rappels n'arrivent pas encore" text="Ils arriveront avec l'application Vitrine à installer sur votre téléphone. En attendant, ouvrez Vitrine de temps en temps : l'accueil et le planning vous disent quoi publier." />}
       </Card>
 
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Body style={{ fontWeight: '600' }}>Décorations de fêtes</Body>
+          <Body soft size={15}>Une petite touche sur l'accueil à Noël, à Pâques, à Halloween... Elle change toute seule selon la date.</Body>
+        </View>
+        <Switch value={prefs.seasonDecor !== false} onValueChange={(v) => setPrefs({ ...prefs, seasonDecor: v })} trackColor={{ true: colors.green, false: '#C9D1CB' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} accessibilityLabel="Décorations de fêtes" />
+      </Card>
+
       <Label>Mes données</Label>
       <Body soft size={15}>Vos photos et vos textes vous appartiennent. Vous pouvez tout supprimer à tout moment : votre boutique, vos posts et vos connexions.</Body>
       <DeleteAccount />

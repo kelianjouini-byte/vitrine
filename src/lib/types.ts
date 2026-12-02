@@ -129,6 +129,8 @@ export interface NotificationPrefs {
   dailyNudge?: boolean;
   /** Heure du rappel du jour (10 h si absent). */
   nudgeHour?: number;
+  /** Décorations de fêtes sur l'accueil (Noël, Pâques, Halloween...) : activées si absent. */
+  seasonDecor?: boolean;
   /** Petits sons des points de l'équipe (activés si absent). Le téléphone en silencieux les coupe aussi. */
   sounds?: boolean;
 }

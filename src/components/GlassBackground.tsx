@@ -45,7 +45,7 @@ export function useReduceMotion(): boolean {
   return reduce;
 }
 
-function MovingBlob({ blob, width, height, still }: { blob: Blob; width: number; height: number; still: boolean }) {
+function MovingBlob({ blob, width, height, still, color }: { blob: Blob; width: number; height: number; still: boolean; color: string }) {
   const t = useMemo(() => new Animated.Value(0), []);
   useEffect(() => {
     if (still) { t.setValue(0); return; }
@@ -74,9 +74,9 @@ function MovingBlob({ blob, width, height, still }: { blob: Blob; width: number;
       <Svg width="100%" height="100%" viewBox="0 0 100 100">
         <Defs>
           <RadialGradient id={blob.id} cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={blob.color} stopOpacity={1} />
-            <Stop offset="0.55" stopColor={blob.color} stopOpacity={0.55} />
-            <Stop offset="1" stopColor={blob.color} stopOpacity={0} />
+            <Stop offset="0" stopColor={color} stopOpacity={1} />
+            <Stop offset="0.55" stopColor={color} stopOpacity={0.55} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
           </RadialGradient>
         </Defs>
         <Rect x={0} y={0} width={100} height={100} fill={`url(#${blob.id})`} />
@@ -85,7 +85,8 @@ function MovingBlob({ blob, width, height, still }: { blob: Blob; width: number;
   );
 }
 
-export function GlassBackground() {
+/** `tint` : les 4 couleurs des reflets pendant une fête (thèmes de fêtes de l'accueil). */
+export function GlassBackground({ tint }: { tint?: readonly string[] } = {}) {
   const { width, height } = useWindowDimensions();
   const still = useReduceMotion();
   return (
@@ -94,7 +95,7 @@ export function GlassBackground() {
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, overflow: 'hidden' }]}
       importantForAccessibility="no-hide-descendants"
     >
-      {BLOBS.map((b) => <MovingBlob key={b.id} blob={b} width={width} height={height} still={still} />)}
+      {BLOBS.map((b, i) => <MovingBlob key={b.id} blob={b} width={width} height={height} still={still} color={tint?.[i] ?? b.color} />)}
     </View>
   );
 }
