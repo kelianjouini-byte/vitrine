@@ -10,6 +10,24 @@
   document.querySelectorAll('.rv').forEach(el => io.observe(el));
   if (params.has('tout')) document.querySelectorAll('.rv').forEach(el => el.classList.add('in'));
 
+  /* ---------- Téléphone : menu derrière un bouton, bouton d'essai fixé en bas après le premier écran ---------- */
+  const nav = document.querySelector('.nav'), menuBtn = document.querySelector('.menu-btn');
+  if (nav && menuBtn) menuBtn.addEventListener('click', () => {
+    const open = nav.classList.toggle('open');
+    menuBtn.setAttribute('aria-expanded', open);
+  });
+  const mbar = document.querySelector('.mbar');
+  if (mbar) {
+    const onScroll = () => {
+      const show = scrollY > innerHeight * 0.8 && innerHeight + scrollY < document.body.scrollHeight - 260;
+      mbar.classList.toggle('show', show);
+      mbar.setAttribute('aria-hidden', !show);
+      mbar.querySelectorAll('a').forEach(a => a.tabIndex = show ? 0 : -1);
+      if (nav) nav.classList.toggle('scrolled', scrollY > 40);
+    };
+    addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  }
+
   /* ---------- Accueil : la photo à glisser (seulement sur la page d'accueil) ---------- */
   const box0 = $('stageBox'), stage = $('stage');
   if (!box0 || !stage) return;
@@ -19,15 +37,15 @@
     { key: 'fleuriste', trade: 'Fleuriste', handle: 'fleursdemarie', city: 'Aix-en-Provence',
       lines: ['Le bouquet de', 'la semaine est arrivé : pivoines,', 'marguerites et eucalyptus.', 'Il vous attend en boutique.'],
       tags: ['#aixenprovence', '#fleuristeaix'], who: 'claire.aix', said: 'Magnifique ! Je passe demain.', likes: 128, views: 1240 },
-    { key: 'boulangerie', trade: 'Boulangerie', handle: 'lefournil.toulouse', city: 'Toulouse',
+    { key: 'boulangerie', trade: 'Boulangerie', handle: 'lefournil.marseille', city: 'Marseille',
       lines: ['Les baguettes', 'tradition sortent du four chaque', 'heure, croustillantes et tièdes.', 'Elles vous attendent au comptoir.'],
-      tags: ['#toulouse', '#boulangerietoulouse'], who: 'julien.tlse', said: 'La meilleure baguette du quartier.', likes: 214, views: 1870 },
-    { key: 'caviste', trade: 'Caviste', handle: 'lacavedepaul', city: 'Marseille',
+      tags: ['#marseille', '#boulangeriemarseille'], who: 'julien.mrs', said: 'La meilleure baguette du quartier.', likes: 214, views: 1870 },
+    { key: 'caviste', trade: 'Caviste', handle: 'lacavedepaul', city: 'Aix-en-Provence',
       lines: ['Nouvel arrivage :', 'un rouge du Luberon, souple et', 'fruité, parfait pour l’hiver. On', 'vous le fait goûter en boutique.'],
-      tags: ['#marseille', '#cavistemarseille'], who: 'sophie.mrs', said: 'Je note pour samedi soir !', likes: 96, views: 980 },
-    { key: 'boucherie', trade: 'Boucherie', handle: 'boucheriemartin', city: 'Lyon',
+      tags: ['#aixenprovence', '#cavisteaix'], who: 'sophie.aix', said: 'Je note pour samedi soir !', likes: 96, views: 980 },
+    { key: 'boucherie', trade: 'Boucherie', handle: 'boucheriemartin', city: 'Marseille',
       lines: ['La côte de bœuf', 'persillée est prête pour le', 'week-end. Tendre, à griller.', 'Réservez la vôtre en boutique.'],
-      tags: ['#lyon', '#boucherielyon'], who: 'marc.lyon', said: 'On la prend dimanche !', likes: 167, views: 1530 },
+      tags: ['#marseille', '#boucheriemarseille'], who: 'marc.mrs', said: 'On la prend dimanche !', likes: 167, views: 1530 },
   ];
   const photo = k => `/img/photo-${k}.jpg`, shopImg = k => `/img/boutique-${k}.jpg`;
   SHOPS.forEach(d => { new Image().src = photo(d.key); new Image().src = shopImg(d.key); }); // déjà chargées quand elles tournent
@@ -202,4 +220,31 @@
     if (e === 3) { stage.classList.remove('ready'); card.style.opacity = 0; ['lit', 'glowoff', 'l1', 'l2', 'l3', 'l4', 'tags-on'].forEach(add); }
     if (e >= 4) { final(); burst(); }
   }
+})();
+
+// Offre fondateur : le compteur lit le vrai nombre de places restantes (le même que l'appli).
+// Si la lecture échoue, le chiffre écrit dans la page reste affiché.
+(() => {
+  const blocks = document.querySelectorAll('.founder-offer');
+  if (!blocks.length || !window.fetch) return;
+  const URL = 'https://fcnkaomxrmcprqrmpycu.supabase.co/rest/v1/rpc/founder_places_left';
+  const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZjbmthb214cm1jcHJxcm1weWN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1NzMwNzYsImV4cCI6MjEwOTE0OTA3Nn0.zyqASi9YUs-DJyW4TslLIxJe7XXci5Q7-6aosY3u0uQ'; // clé publique (déjà dans l'appli web)
+  fetch(URL, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: '{}' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(left => {
+      if (typeof left !== 'number' || left < 0 || left > 15) return;
+      if (left === 0) {
+        blocks.forEach(b => (b.style.display = "none"));
+        document.querySelectorAll('.fo-after').forEach(p => (p.style.display = "none"));
+        return;
+      }
+      blocks.forEach(b => {
+        const num = b.querySelector('.fo-num');
+        if (num) num.innerHTML = `<b>${left}</b> ${left > 1 ? 'places restantes' : 'place restante'}`;
+        b.querySelectorAll('.fo-bar i').forEach((dot, i) => dot.classList.toggle('x', i >= left));
+        const when = b.querySelector('.fo-when');
+        if (when) when.textContent = 'Compteur en direct';
+      });
+    })
+    .catch(() => {});
 })();

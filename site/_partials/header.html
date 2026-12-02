@@ -3,13 +3,18 @@
 <header class="nav">
   <div class="nav-in glass">
     <a class="brand" href="/"><svg><use href="#logo"/></svg>Vitrine</a>
-    <nav class="nav-links" aria-label="Menu">
+    <nav class="nav-links" id="menu" aria-label="Menu">
       <a href="/" data-page="accueil">Accueil</a>
       <a href="/comment-ca-marche/" data-page="comment">Comment ça marche</a>
       <a href="/fonctionnalites/" data-page="fonctions">Ce que fait Vitrine</a>
       <a href="/tarifs/" data-page="tarifs">Tarifs</a>
       <a href="/questions/" data-page="questions">Questions</a>
     </nav>
-    <a class="btn btn-primary" href="/app/">Essayer 15 jours gratuits</a>
+    <a class="btn btn-primary nav-cta" href="/app/"><span class="long">Essayer 15 jours gratuits</span><span class="short">Essai gratuit</span></a>
+    <button class="menu-btn" type="button" aria-controls="menu" aria-expanded="false"><svg><use href="#i-menu"/></svg><span>Menu</span></button>
   </div>
 </header>
+<div class="mbar" aria-hidden="true">
+  <a class="btn btn-primary" href="/app/" tabindex="-1">Essayer 15 jours gratuits</a>
+  <a class="mbar-tel" href="tel:+33618088293" tabindex="-1" aria-label="Appeler Kelian"><svg><use href="#i-phone"/></svg></a>
+</div>
