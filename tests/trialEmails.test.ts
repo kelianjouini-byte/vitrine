@@ -61,7 +61,7 @@ test("e-mail de fin : publications gardées, offre fondateur en premier si des p
   const m = trialEmail('ended', { ...data, published: 0, views: 0, founderLeft: 1 }, at('2026-11-17T09:00:00Z'));
   assert.equal(m.subject, 'Votre essai Vitrine est terminé');
   assert.match(m.text, /réglages sont gardés/);
-  assert.match(m.text, /plus que 1 place\./);
+  assert.match(m.text, /Plus que 1 place\./);
   assert.match(m.text, /se débloque toute seule/);
   assert.ok(m.text.indexOf('Offre fondateur') < m.text.indexOf('Mensuel'));
   assert.match(m.html, /\?l=f/);
