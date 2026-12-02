@@ -35,3 +35,7 @@ verify_jwt = false
 # Appelée par pg_cron (pas par l'app) une fois par jour : vérifie elle-même l'en-tête x-cron-secret.
 [functions.trial-emails]
 verify_jwt = false
+
+# Boutons de paiement des e-mails de fin d'essai : ouverts sans être connecté, vérifie elle-même le jeton signé.
+[functions.pay-link]
+verify_jwt = false

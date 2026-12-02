@@ -101,12 +101,23 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
   useEffect(() => {
     if (!isBackendConfigured) { setLoading(false); return; }
     refresh();
-    // Après le paiement, Stripe prévient le serveur en quelques secondes : on relit une fois de plus.
-    if (payment === 'ok') {
-      const t = setTimeout(() => { refresh(); refreshBilling(); }, 4000);
-      return () => clearTimeout(t);
-    }
-  }, [refresh, refreshBilling, payment]);
+  }, [refresh]);
+
+  // Après le paiement, Stripe prévient le serveur en quelques secondes : on relit toutes les 3 s
+  // jusqu'à voir l'abonnement (1 minute au plus). L'appli se débloque alors toute seule.
+  const [waiting, setWaiting] = useState(payment === 'ok');
+  const isLiveNow = Boolean(status?.subscription && isLiveStatus(status.subscription.status));
+  useEffect(() => {
+    if (!waiting) return;
+    if (isLiveNow) { setWaiting(false); refreshBilling(); return; }
+    let tries = 0;
+    const t = setInterval(() => {
+      tries += 1;
+      refresh();
+      if (tries >= 20) { clearInterval(t); setWaiting(false); refreshBilling(); }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [waiting, isLiveNow, refresh, refreshBilling]);
 
   async function run(fn: () => Promise<string>) {
     setBusy(true);
@@ -150,7 +161,16 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
         </View>
       )}
 
-      {payment === 'ok' && <Notice tone="green" title="Merci, c'est enregistré !" text="Votre abonnement est en place. Vous recevrez un reçu par e-mail." />}
+      {payment === 'ok' && (isLiveNow
+        ? <Notice tone="green" title="Merci, c'est enregistré !" text="Votre abonnement est en place. Vos factures se trouvent ici, dans « Gérer mon paiement »." />
+        : waiting
+          ? (
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <ActivityIndicator color={colors.green} />
+              <Body style={{ flex: 1 }}>Paiement reçu. Nous activons votre abonnement, cela prend quelques secondes…</Body>
+            </Card>
+          )
+          : <Notice tone="orange" title="Votre paiement est bien parti" text="L'activation prend un peu plus de temps que prévu. Fermez puis rouvrez Vitrine dans une minute. Si rien ne change, écrivez-nous à contact@vitrineappli.fr." />)}
       {payment === 'annule' && !live && <Notice tone="orange" title="Paiement annulé" text="Rien n'a été prélevé. Vous pouvez choisir une offre quand vous voulez." />}
 
       {loading ? (

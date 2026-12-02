@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<!--@include head-->
+<title>Paiement — Vitrine</title>
+<meta name="robots" content="noindex">
+<!--@include simple-->
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
+<!--@include sprite-->
+<main class="simple">
+  <div class="simple-card glass">
+    <a class="brand" href="/"><svg><use href="#logo"/></svg>Vitrine</a>
+
+    <div id="wait">
+      <div class="spin" aria-hidden="true"></div>
+      <h1>Un instant…</h1>
+      <p>Nous ouvrons la page de paiement sécurisée.</p>
+      <p class="lock">Paiement sécurisé par Stripe</p>
+    </div>
+
+    <div id="already" hidden>
+      <h1>Votre abonnement est déjà en place</h1>
+      <p>Il n'y a rien à payer de plus. Vous pouvez utiliser Vitrine normalement.</p>
+      <a class="btn btn-primary" href="/app/">Ouvrir Vitrine</a>
+    </div>
+
+    <div id="full" hidden>
+      <h1>L'offre fondateur est complète</h1>
+      <p>Les dernières places viennent d'être prises. Vous pouvez choisir l'offre Mensuel ou Annuel dans l'appli.</p>
+      <a class="btn btn-primary" href="/app/abonnement">Voir les offres</a>
+    </div>
+
+    <div id="old" hidden>
+      <h1>Ce lien n'est plus valable</h1>
+      <p>Pas d'inquiétude : vous pouvez choisir votre offre directement dans l'appli, dans Réglages puis Mon abonnement.</p>
+      <a class="btn btn-primary" href="/app/abonnement">Ouvrir Vitrine</a>
+    </div>
+
+    <div id="oops" hidden>
+      <h1>La page de paiement ne répond pas</h1>
+      <p>Rien n'a été prélevé. Réessayez dans un instant.</p>
+      <a class="btn btn-primary" href="" id="retry">Réessayer</a>
+    </div>
+
+    <p class="soft" style="margin-top:22px">Une question ? <a href="mailto:contact@vitrineappli.fr">contact@vitrineappli.fr</a></p>
+  </div>
+</main>
+<script>
+(function () {
+  var FN = 'https://fcnkaomxrmcprqrmpycu.supabase.co/functions/v1/pay-link';
+  function show(id) {
+    ['wait', 'already', 'full', 'old', 'oops'].forEach(function (k) { document.getElementById(k).hidden = k !== id; });
+  }
+  document.getElementById('retry').href = location.href;
+  var token = new URLSearchParams(location.search).get('l');
+  if (!token) { show('old'); return; }
+  fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.url) { location.replace(d.url); return; }
+      var code = d && d.code;
+      show(code === 'already_subscribed' ? 'already' : code === 'founder_full' ? 'full' : code === 'expired' || code === 'bad_plan' ? 'old' : 'oops');
+    })
+    .catch(function () { show('oops'); });
+})();
+</script>
+</body>
+</html>
