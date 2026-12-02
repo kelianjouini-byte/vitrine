@@ -41,14 +41,10 @@
       </div>
       <div class="reassure rv d3">
         <span><svg><use href="#i-check"/></svg>Sans carte bancaire</span>
-        <span><svg><use href="#i-check"/></svg>Vous validez chaque post</span>
+        <span><svg><use href="#i-check"/></svg>Rien ne part sans votre accord</span>
         <span><svg><use href="#i-check"/></svg>Fait en France</span>
       </div>
-      <div class="stores rv d3">
-        <a class="store" href="/app/" aria-label="Bientôt sur l'App Store. En attendant, ouvrir la version web"><svg><use href="#apple"/></svg><span><small>Bientôt sur l'</small><b>App Store</b></span><span class="soon">Bientôt</span></a>
-        <a class="store" href="/app/" aria-label="Bientôt sur Google Play. En attendant, ouvrir la version web"><svg><use href="#play"/></svg><span><small>Bientôt sur</small><b>Google Play</b></span><span class="soon">Bientôt</span></a>
-        <a class="web-link" href="/app/">Déjà disponible sur le web</a>
-      </div>
+      <p class="stores-line rv d3"><svg><use href="#i-phone"/></svg>Marche sur tous les téléphones, sans rien installer. Bientôt sur l'App Store et Google Play.</p>
     </div>
 
     <div class="stage-box" id="stageBox" aria-label="Animation : une photo glisse dans une publication vide, la publication se prépare, puis elle reçoit des j'aime et des vues." role="img">
@@ -120,7 +116,7 @@
 </section>
 
 <!-- LE PROBLÈME -->
-<section class="section">
+<section class="section band bg-cream">
   <div class="wrap problem">
     <div class="rv">
       <span class="eyebrow">Le constat</span>
@@ -135,8 +131,28 @@
   </div>
 </section>
 
+<!-- LA VIDÉO -->
+<section class="section">
+  <div class="wrap video-grid">
+    <div class="rv">
+      <span class="eyebrow">En vidéo</span>
+      <h2 class="h2" style="margin-top:14px">Gérard, boucher. Une vidéo, et sa côte de bœuf part en deux heures.</h2>
+      <p class="sub">Regardez comment ça se passe, du téléphone à la vitrine. 38 secondes, avec le son.</p>
+      <ul class="ticks">
+        <li><svg><use href="#i-check"/></svg>Il filme, Vitrine prépare la publication</li>
+        <li><svg><use href="#i-check"/></svg>Instagram et Facebook en un bouton</li>
+        <li><svg><use href="#i-check"/></svg>Les clients du quartier la voient</li>
+      </ul>
+    </div>
+    <div class="video-frame rv d1">
+      <video controls playsinline preload="none" poster="/video/boucher.jpg" width="540" height="960"><source src="/video/boucher.mp4" type="video/mp4"></video>
+      <span class="vbadge">0:38</span>
+    </div>
+  </div>
+</section>
+
 <!-- TROIS GESTES -->
-<section class="section" style="padding-top:40px">
+<section class="section band bg-mist">
   <div class="wrap">
     <div class="section-head center rv">
       <span class="eyebrow">En bref</span>
@@ -145,7 +161,7 @@
     </div>
     <div class="steps">
       <article class="step glass rv">
-        <div class="art"><img src="/img/etape-photo.jpg" alt="Un fleuriste prend son bouquet en photo avec son téléphone" loading="lazy" width="720" height="900"></div>
+        <div class="art"><img src="/img/boutique-boucherie.jpg" alt="Un boucher prend sa vitrine en photo avec son téléphone" loading="lazy" width="720" height="900"></div>
         <span class="num">1</span>
         <h3>Prenez une photo</h3>
         <p>Un bouquet, une vitrine, un nouvel arrivage. Une photo ou une petite vidéo suffit.</p>
@@ -166,14 +182,38 @@
   </div>
 </section>
 
-<!-- LES AUTRES PAGES -->
-<section class="section" style="padding-top:20px">
+<!-- LE COMMUNITY MANAGER -->
+<section class="section band bg-dark">
   <div class="wrap">
-    <div class="go">
-      <a class="glass rv" href="/comment-ca-marche/"><b>Comment ça marche</b><span>De la photo à la publication, étape par étape.</span><em>Voir les étapes <svg><use href="#i-arrow"/></svg></em></a>
-      <a class="glass rv d1" href="/fonctionnalites/"><b>Ce que fait Vitrine</b><span>Stories, planning, idées, fêtes, bilan du mois.</span><em>Tout découvrir <svg><use href="#i-arrow"/></svg></em></a>
-      <a class="glass rv d2" href="/tarifs/"><b>Tarifs</b><span>39 € par mois, ou 29 € avec l'offre annuelle. 15 jours offerts.</span><em>Voir les tarifs <svg><use href="#i-arrow"/></svg></em></a>
+    <div class="section-head center rv">
+      <span class="eyebrow">Pas seulement des publications</span>
+      <h2>Ce que ferait votre community manager.</h2>
+      <p>Vitrine vous dit quoi publier, quand, et pour quelle occasion. Vous gardez la main sur tout.</p>
     </div>
+    <div class="cm-grid">
+      <div class="feat glass rv"><div class="fi"><svg><use href="#i-cal"/></svg></div><h3>Le planning de la semaine</h3><p>Chaque jour, un conseil : post, story ou repos.</p></div>
+      <div class="feat glass rv d1"><div class="fi o"><svg><use href="#i-bulb"/></svg></div><h3>Des idées quand vous séchez</h3><p>Trois idées adaptées à votre boutique et à la saison.</p></div>
+      <div class="feat glass rv d2"><div class="fi o"><svg><use href="#i-gift"/></svg></div><h3>Les fêtes de votre métier</h3><p>Saint-Valentin, fête des mères, Noël : rappelées à temps.</p></div>
+      <div class="feat glass rv d3"><div class="fi"><svg><use href="#i-chart"/></svg></div><h3>Le bilan du mois</h3><p>Ce qui a été publié et ce qui a plu à vos clients.</p></div>
+    </div>
+    <p class="center rv" style="margin-top:34px"><a class="btn btn-white" href="/fonctionnalites/">Tout ce que fait Vitrine <svg><use href="#i-arrow"/></svg></a></p>
+  </div>
+</section>
+
+<!-- QUI SUIS-JE -->
+<section class="section band bg-cream">
+  <div class="wrap founder-grid">
+    <div class="founder-img rv"><img src="/img/kelian-visite.jpg" alt="Illustration : Kelian montre l'appli Vitrine à un boulanger" width="960" height="1200"></div>
+    <div class="rv d1">
+      <span class="eyebrow eb-o">Qui est derrière Vitrine</span>
+      <h2 class="h2" style="margin-top:14px">Je m'appelle Kelian Jouini. Je passe dans les boutiques de la région.</h2>
+      <p class="sub">J'ai créé Vitrine à Éguilles, près d'Aix-en-Provence, pour que les commerces de quartier soient aussi visibles que les grandes enseignes, sans y passer leurs soirées. Une question ? Appelez-moi, ou je passe vous montrer l'appli dans votre boutique.</p>
+      <a class="phone-big" href="tel:+33618088293"><span><svg><use href="#i-phone"/></svg></span>06 18 08 82 93</a>
+    </div>
+  </div>
+  <div class="wrap" style="margin-top:56px">
+    <!--@include fondateur-->
+    <p class="center" style="margin-top:22px"><a class="btn btn-primary" href="/app/">Commencer mes 15 jours gratuits <svg><use href="#i-arrow"/></svg></a></p>
   </div>
 </section>
 

@@ -10,6 +10,24 @@
   document.querySelectorAll('.rv').forEach(el => io.observe(el));
   if (params.has('tout')) document.querySelectorAll('.rv').forEach(el => el.classList.add('in'));
 
+  /* ---------- Téléphone : menu derrière un bouton, bouton d'essai fixé en bas après le premier écran ---------- */
+  const nav = document.querySelector('.nav'), menuBtn = document.querySelector('.menu-btn');
+  if (nav && menuBtn) menuBtn.addEventListener('click', () => {
+    const open = nav.classList.toggle('open');
+    menuBtn.setAttribute('aria-expanded', open);
+  });
+  const mbar = document.querySelector('.mbar');
+  if (mbar) {
+    const onScroll = () => {
+      const show = scrollY > innerHeight * 0.8 && innerHeight + scrollY < document.body.scrollHeight - 260;
+      mbar.classList.toggle('show', show);
+      mbar.setAttribute('aria-hidden', !show);
+      mbar.querySelectorAll('a').forEach(a => a.tabIndex = show ? 0 : -1);
+      if (nav) nav.classList.toggle('scrolled', scrollY > 40);
+    };
+    addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  }
+
   /* ---------- Accueil : la photo à glisser (seulement sur la page d'accueil) ---------- */
   const box0 = $('stageBox'), stage = $('stage');
   if (!box0 || !stage) return;
@@ -19,15 +37,15 @@
     { key: 'fleuriste', trade: 'Fleuriste', handle: 'fleursdemarie', city: 'Aix-en-Provence',
       lines: ['Le bouquet de', 'la semaine est arrivé : pivoines,', 'marguerites et eucalyptus.', 'Il vous attend en boutique.'],
       tags: ['#aixenprovence', '#fleuristeaix'], who: 'claire.aix', said: 'Magnifique ! Je passe demain.', likes: 128, views: 1240 },
-    { key: 'boulangerie', trade: 'Boulangerie', handle: 'lefournil.toulouse', city: 'Toulouse',
+    { key: 'boulangerie', trade: 'Boulangerie', handle: 'lefournil.marseille', city: 'Marseille',
       lines: ['Les baguettes', 'tradition sortent du four chaque', 'heure, croustillantes et tièdes.', 'Elles vous attendent au comptoir.'],
-      tags: ['#toulouse', '#boulangerietoulouse'], who: 'julien.tlse', said: 'La meilleure baguette du quartier.', likes: 214, views: 1870 },
-    { key: 'caviste', trade: 'Caviste', handle: 'lacavedepaul', city: 'Marseille',
+      tags: ['#marseille', '#boulangeriemarseille'], who: 'julien.mrs', said: 'La meilleure baguette du quartier.', likes: 214, views: 1870 },
+    { key: 'caviste', trade: 'Caviste', handle: 'lacavedepaul', city: 'Aix-en-Provence',
       lines: ['Nouvel arrivage :', 'un rouge du Luberon, souple et', 'fruité, parfait pour l’hiver. On', 'vous le fait goûter en boutique.'],
-      tags: ['#marseille', '#cavistemarseille'], who: 'sophie.mrs', said: 'Je note pour samedi soir !', likes: 96, views: 980 },
-    { key: 'boucherie', trade: 'Boucherie', handle: 'boucheriemartin', city: 'Lyon',
+      tags: ['#aixenprovence', '#cavisteaix'], who: 'sophie.aix', said: 'Je note pour samedi soir !', likes: 96, views: 980 },
+    { key: 'boucherie', trade: 'Boucherie', handle: 'boucheriemartin', city: 'Marseille',
       lines: ['La côte de bœuf', 'persillée est prête pour le', 'week-end. Tendre, à griller.', 'Réservez la vôtre en boutique.'],
-      tags: ['#lyon', '#boucherielyon'], who: 'marc.lyon', said: 'On la prend dimanche !', likes: 167, views: 1530 },
+      tags: ['#marseille', '#boucheriemarseille'], who: 'marc.mrs', said: 'On la prend dimanche !', likes: 167, views: 1530 },
   ];
   const photo = k => `/img/photo-${k}.jpg`, shopImg = k => `/img/boutique-${k}.jpg`;
   SHOPS.forEach(d => { new Image().src = photo(d.key); new Image().src = shopImg(d.key); }); // déjà chargées quand elles tournent
