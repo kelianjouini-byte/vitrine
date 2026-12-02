@@ -87,3 +87,24 @@ export async function rateLimit(db: SupabaseClient, table: string, businessId: s
   const { count } = await db.from(table).select('id', { count: 'exact', head: true }).eq('business_id', businessId).gte('created_at', since);
   if ((count ?? 0) >= max) throw new HttpError(429, 'rate_limited', 'Vous allez un peu vite ! Réessayez dans quelques minutes.');
 }
+
+/**
+ * Garde-fou des coûts de l'IA (en plus de rateLimit par boutique) :
+ * - compte « invité » (pas encore d'e-mail) : 15 textes par 24 h, pour qu'on ne puisse pas créer
+ *   des comptes jetables en série et faire écrire l'IA à nos frais ;
+ * - toute l'appli : AI_DAILY_CAP textes par 24 h au total (3000 par défaut). Au-delà, l'IA se met en pause
+ *   jusqu'au lendemain : un abus ne peut jamais faire exploser la facture.
+ */
+export async function aiSafetyCap(db: SupabaseClient, user: { is_anonymous?: boolean; email?: string | null }, businessId: string) {
+  const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  if (user.is_anonymous || !user.email) {
+    const { count } = await db.from('ai_generations').select('id', { count: 'exact', head: true }).eq('business_id', businessId).gte('created_at', since);
+    if ((count ?? 0) >= 15) throw new HttpError(429, 'guest_limit', 'Pour continuer, protégez votre compte avec votre e-mail dans Réglages.');
+  }
+  const cap = Number(Deno.env.get('AI_DAILY_CAP') ?? '') || 3000;
+  const { count: total } = await db.from('ai_generations').select('id', { count: 'exact', head: true }).gte('created_at', since);
+  if ((total ?? 0) >= cap) {
+    console.error('[vitrine] plafond IA du jour atteint', cap);
+    throw new HttpError(503, 'ai_paused', "L'écriture automatique fait une petite pause. Réessayez plus tard.");
+  }
+}

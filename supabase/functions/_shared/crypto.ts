@@ -30,3 +30,11 @@ export async function hmac(data: string, secret: string): Promise<string> {
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(data)));
   return b64(sig).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+
+/** Compare deux secrets en temps constant (on ne peut pas deviner une signature lettre par lettre en mesurant le temps). */
+export function sameText(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
