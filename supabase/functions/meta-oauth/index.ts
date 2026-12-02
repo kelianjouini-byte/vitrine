@@ -8,7 +8,7 @@
 //  POST {action:'disconnect', platform}
 import { handler, json, HttpError, env } from '../_shared/http.ts';
 import { admin, requireMerchant, requirePatron } from '../_shared/db.ts';
-import { decrypt, encrypt, hmac } from '../_shared/crypto.ts';
+import { decrypt, encrypt, hmac, sameText } from '../_shared/crypto.ts';
 import { graph, metaConfig, metaReady, META_SCOPES, GRAPH_VERSION } from '../_shared/meta.ts';
 
 const callbackUrl = () => `${Deno.env.get('SUPABASE_URL')}/functions/v1/meta-oauth`;
@@ -104,7 +104,7 @@ async function callback(req: Request): Promise<Response> {
   const { appId, appSecret } = metaConfig();
   const params = new URL(req.url).searchParams;
   const [payload, sig] = (params.get('state') ?? '').split('.');
-  if (!payload || sig !== (await hmac(payload, appSecret))) return new Response('Lien invalide.', { status: 400 });
+  if (!payload || !sameText(sig, await hmac(payload, appSecret))) return new Response('Lien invalide.', { status: 400 });
   const state = JSON.parse(atob(payload)) as { b: string; r: string; e: number };
   const back = (status: 'ok' | 'error' | 'choose', reason?: string) =>
     Response.redirect(`${state.r}${state.r.includes('?') ? '&' : '?'}status=${status}${reason ? `&reason=${reason}` : ''}`, 302);

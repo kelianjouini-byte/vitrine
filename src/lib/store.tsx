@@ -16,7 +16,8 @@ import type { Month } from './report';
 import type { StatsMap } from './stats';
 
 export type Route =
-  | { name: 'home' }
+  /** openAt : ouvert par le rappel du jour, le choix Photo / Vidéo s'affiche tout de suite. */
+  | { name: 'home'; openAt?: number }
   | { name: 'fetes' }
   | { name: 'posts' }
   | { name: 'planning' }
@@ -29,6 +30,8 @@ export type Route =
   | { name: 'story'; media?: Captured }
   /** Caméra vidéo de l'appli (version web), ouverte par le bouton « Vidéo » de l'accueil. */
   | { name: 'capture' }
+  /** Reel en plusieurs bouts : Vitrine colle les vidéos ensemble, puis « Où la publier ? ». */
+  | { name: 'montage'; clips: { uri: string; thumb?: string | null }[] }
   /** Après la photo ou la vidéo : « Où la publier ? » (Post / Reel, Story, ou les deux). */
   | { name: 'choose'; media: Captured }
   | { name: 'reel'; video: Extract<Captured, { kind: 'video' }>; alsoStory?: boolean }
@@ -165,6 +168,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Appui sur une notification : le rappel du lundi ouvre les idées, celui du 1er du mois ouvre le bilan.
   useEffect(() => onNotificationTap((data) => {
+    if (data?.route === 'create') setStack([{ name: 'home', openAt: Date.now() }]);
     if (data?.route === 'offers') setStack([{ name: 'home' }, { name: 'offers' }]);
     if (data?.route === 'ideas') setStack([{ name: 'home' }, { name: 'ideas' }]);
     if (data?.route === 'planDay' && typeof data.day === 'string') setStack([{ name: 'planning' }, { name: 'planDay', day: data.day }]);

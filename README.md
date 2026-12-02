@@ -38,6 +38,7 @@ npx expo start --web        # ou l'ouvrir dans le navigateur
 | `PUBLIC_APP_URL` | secrets Supabase | Facultatif : adresse de la version web, seule adresse https autorisée au retour de la connexion Meta (par défaut `https://vitrineappli.fr/` ; l'ancienne adresse `https://kelianjouini-byte.github.io/vitrine/` reste acceptée) |
 | `STRIPE_SECRET_KEY` | secrets Supabase | Paiement des abonnements (clé secrète Stripe, `sk_test_…` ou `sk_live_…`) |
 | `STRIPE_WEBHOOK_SECRET` | secrets Supabase | Vérifie que les messages du webhook viennent bien de Stripe (`whsec_…`) |
+| `BREVO_API_KEY` | secrets Supabase | Envoie les e-mails de fin d'essai par Brevo (`xkeysib-…`) |
 
 **Aucune clé secrète ne doit jamais être mise dans l'app ou dans Git.**
 
@@ -97,6 +98,10 @@ Fonction `team` (déployée avec `verify_jwt = false`, le jeton est vérifié da
 - Le patron ajoute un employé avec son prénom et son e-mail : Vitrine crée son compte et un **code à 6 caractères** (ex. `4K7Q2M`) qui sert de mot de passe. Le code est chiffré en base (clé `TOKEN_ENCRYPTION_KEY`, ou à défaut une clé dérivée de la clé serveur) et reste visible par le patron sur la fiche de l'employé (« Faire un nouveau code »). Connexion par code seulement via la fonction `team` : 5 erreurs = 15 minutes de blocage.
 - Un employé prépare les posts et les stories, puis « Envoyer au patron » (`review_state = pending`). Le patron publie, modifie le texte ou refuse avec un petit mot (écran « Posts à valider »). Interrupteur « Publie seul » dans la liste « Mon équipe », éteint par défaut.
 - La boutique ouverte dans l'appli est envoyée dans l'en-tête `x-vitrine-shop`, toujours vérifiée côté serveur.
+
+### Le petit rappel du jour (notifications)
+- Une notification chaque jour où la boutique est ouverte, à l'heure choisie (10 h par défaut), dans Réglages → « Le petit rappel du jour ». Plus de 100 textes : surtout des rappels courts (« Postez aujourd'hui », « Une petite story ? »), parfois une fête proche, un mot après plusieurs jours sans post, une idée du métier. Textes et choix : `supabase/functions/_shared/nudges.ts`.
+- Rappels locaux programmés par l'application (14 prochains jours d'ouverture, reprogrammés à chaque ouverture et à chaque post : celui du jour saute si un post est fait). Aucun serveur, aucun compte Firebase. Toucher la notification ouvre l'accueil sur Photo / Vidéo. Pas de rappel sur la version internet.
 
 ## 7. Déploiement
 
