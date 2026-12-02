@@ -4,8 +4,9 @@
 // Jamais deux fois le même e-mail : la ligne trial_emails est écrite AVANT l'envoi (clé unique boutique + type).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { env, handler, HttpError, json } from '../_shared/http.ts';
-import { accessState, founderOffer } from '../_shared/billing.ts';
-import { trialEmail, trialEmailDue } from '../_shared/trialEmails.ts';
+import { accessState, founderOffer, PLAN_IDS } from '../_shared/billing.ts';
+import { type EmailOffer, trialEmail, trialEmailDue } from '../_shared/trialEmails.ts';
+import { payLinkToken } from '../_shared/payLink.ts';
 import { sameText } from '../_shared/crypto.ts';
 
 const SENDER = { name: 'Vitrine', email: 'contact@vitrineappli.fr' };
@@ -38,6 +39,9 @@ Deno.serve(handler(async (req) => {
 
   const now = new Date();
   const appUrl = 'https://vitrineappli.fr/app/';
+  // Boutons de l'e-mail : page vitrineappli.fr/payer/ (notre adresse, rassurante) qui ouvre ensuite Stripe.
+  const payPage = 'https://vitrineappli.fr/payer/?l=';
+  const linkSecret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
   // Seules les boutiques créées il y a 10 à 19 jours peuvent être concernées (essai de 15 jours).
   const from = new Date(now.getTime() - 19 * 86_400_000).toISOString();
@@ -52,11 +56,14 @@ Deno.serve(handler(async (req) => {
   const { count: taken } = await db.from('subscriptions').select('id', { count: 'exact', head: true })
     .eq('plan', 'founder').not('stripe_subscription_id', 'is', null).in('status', ['trialing', 'active', 'past_due', 'unpaid', 'paused']);
   const founderLeft = founderOffer(plan, taken ?? 0, null).left;
+  // Prix des offres : ceux de la table plans, comme dans l'appli.
+  const { data: plans } = await db.from('plans').select('id, monthly_price_cents, extra_shop_price_cents, active').in('id', PLAN_IDS);
+  const activePlans = (plans ?? []).filter((x) => x.active);
 
   let sent = 0, skipped = 0, failed = 0;
   const due: string[] = [];
   for (const c of companies ?? []) {
-    const { data: sub } = await db.from('subscriptions').select('status, stripe_subscription_id').eq('business_id', c.id).maybeSingle();
+    const { data: sub } = await db.from('subscriptions').select('status, stripe_subscription_id, plan, founder_number').eq('business_id', c.id).maybeSingle();
     const kind = trialEmailDue(c.created_at, accessState(c.created_at, sub, now), now);
     if (!kind) { skipped++; continue; }
     const { data: user } = await db.from('users').select('email').eq('id', c.owner_id).maybeSingle();
@@ -69,9 +76,15 @@ Deno.serve(handler(async (req) => {
     const { data: stats } = await db.from('post_stats').select('views').in('business_id', shopIds);
     const views = (stats ?? []).reduce((s, r) => s + (r.views ?? 0), 0);
 
+    const offers: EmailOffer[] = await Promise.all(activePlans.map(async (x) => ({
+      id: x.id, priceCents: x.monthly_price_cents, extraShopCents: x.extra_shop_price_cents,
+      payUrl: payPage + await payLinkToken(linkSecret, c.id, x.id, now),
+    })));
+    // Une boutique qui a déjà eu l'offre fondateur ne peut pas la reprendre.
+    const founderHere = sub?.plan === 'founder' || sub?.founder_number != null ? 0 : founderLeft;
     const mail = trialEmail(kind, {
       firstName: c.owner_first_name, businessName: c.business_name, businessCreatedAt: c.created_at,
-      published: published ?? 0, views, founderLeft, appUrl,
+      published: published ?? 0, views, founderLeft: founderHere, extraShops: shops?.length ?? 0, offers, appUrl,
     }, now);
     if (dryRun) { due.push(`${kind}:${c.id}`); continue; }
 

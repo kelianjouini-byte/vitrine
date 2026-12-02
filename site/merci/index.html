@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<!--@include head-->
+<title>Merci — Vitrine</title>
+<meta name="robots" content="noindex">
+<!--@include simple-->
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
+<!--@include sprite-->
+<main class="simple">
+  <div class="simple-card glass">
+    <a class="brand" href="/"><svg><use href="#logo"/></svg>Vitrine</a>
+
+    <div id="ok">
+      <h1>Merci, c'est fait !</h1>
+      <p>Votre abonnement est enregistré. Vitrine se débloque toute seule dans quelques secondes.</p>
+      <p>Vous pouvez rouvrir l'appli : tout est prêt.</p>
+      <a class="btn btn-primary" href="/app/">Ouvrir Vitrine</a>
+      <p class="soft" style="margin-top:18px">Vos factures se trouvent dans l'appli : Réglages, puis Mon abonnement.</p>
+    </div>
+
+    <div id="cancel" hidden>
+      <h1>Paiement annulé</h1>
+      <p>Rien n'a été prélevé. Vous pouvez revenir à l'e-mail et choisir une offre quand vous voulez.</p>
+      <a class="btn btn-primary" href="/app/abonnement">Voir les offres dans l'appli</a>
+    </div>
+
+    <p class="soft" style="margin-top:22px">Une question ? <a href="mailto:contact@vitrineappli.fr">contact@vitrineappli.fr</a></p>
+  </div>
+</main>
+<script>
+  if (new URLSearchParams(location.search).get('paiement') === 'annule') {
+    document.getElementById('ok').hidden = true;
+    document.getElementById('cancel').hidden = false;
+  }
+</script>
+</body>
+</html>
