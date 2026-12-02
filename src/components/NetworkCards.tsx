@@ -10,6 +10,7 @@ import { isBackendConfigured } from '../lib/config';
 import { chooseMetaPage, metaConfigured, metaLoginUrl, metaPendingPages, NotConfiguredError, FriendlyError, type MetaPageChoice } from '../lib/api';
 import type { Platform } from '../lib/types';
 import { takeMetaReturn } from '../lib/metaReturn';
+import { MetaTutorial } from './MetaTutorial';
 
 /**
  * Connexion Instagram / Facebook via l'OAuth officiel de Meta.
@@ -47,6 +48,8 @@ export function NetworkCards() {
   // Le compte gère plusieurs Pages : le commerçant choisit celle de sa boutique.
   const [choices, setChoices] = useState<MetaPageChoice[] | null>(null);
   const [choosing, setChoosing] = useState<string | null>(null);
+  // Mini vidéo montrée avant la page Facebook : quel bouton toucher sur chaque écran.
+  const [tutorial, setTutorial] = useState(false);
 
   useEffect(() => {
     if (!isBackendConfigured) return;
@@ -156,13 +159,14 @@ export function NetworkCards() {
         <Notice tone="orange" title="Bientôt disponible" text="La connexion à Instagram et Facebook arrive très bientôt. Vos posts restent gardés dans « Mes posts » en attendant." />
       )}
       {!allConnected && ready !== false && (
-        <Button title="Connecter Instagram et Facebook" kind="secondary" onPress={connect} loading={busy || ready === null} />
+        <Button title="Connecter Instagram et Facebook" kind="secondary" onPress={() => setTutorial(true)} loading={busy || ready === null} />
       )}
       {allConnected && ready !== false && (
         // Déjà connecté : sert à accepter de nouvelles autorisations ou à changer de Page.
-        <Button title="Reconnecter" kind="ghost" onPress={connect} loading={busy} />
+        <Button title="Reconnecter" kind="ghost" onPress={() => setTutorial(true)} loading={busy} />
       )}
       {message && <Notice {...message} />}
+      <MetaTutorial visible={tutorial} onClose={() => setTutorial(false)} onGo={() => { setTutorial(false); connect(); }} />
       <Body soft size={13}>Instagram doit être un compte professionnel relié à votre Page Facebook.</Body>
     </View>
   );
