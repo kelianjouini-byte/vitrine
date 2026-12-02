@@ -155,7 +155,7 @@ export function StoreSubscription({ blocked }: { blocked?: boolean }) {
               <Body size={16}>
                 {trialEnd ? `Avant la fin de votre essai, le ${frenchDate(trialEnd)}, ` : 'Avant la fin de votre essai, '}nous vous envoyons un e-mail{email ? ` à ${email}` : ''}. Il contient tout ce qu'il faut pour continuer avec Vitrine.
               </Body>
-              <Body soft size={15}>Vous n'avez rien à faire d'ici là. Et si vous ne souhaitez pas continuer, rien ne vous sera prélevé.</Body>
+              <Body soft size={15}>Vous n'avez rien à faire d'ici là.</Body>
               {sent && <Notice tone="green" title="E-mail envoyé" text={`Regardez votre boîte ${sent} dans une minute.`} />}
               {error && <Notice tone="red" title={error} />}
             </Card>
@@ -163,7 +163,7 @@ export function StoreSubscription({ blocked }: { blocked?: boolean }) {
           {ended && (
             <Card style={{ gap: 8, backgroundColor: 'rgba(220,239,227,0.6)' }}>
               <Body style={{ fontWeight: '700', color: colors.green }} size={16}>Rien ne se fait sans vous</Body>
-              <Body size={15}>Vous ne payez rien tant que vous n'avez pas choisi. Le paiement est sécurisé et vous gardez la main à tout moment.</Body>
+              <Body size={15}>Rien ne change tant que vous n'avez rien choisi. Vous gardez la main à tout moment.</Body>
             </Card>
           )}
           {ended && (
