@@ -9,7 +9,7 @@ import { isLiveStatus, type BillingStatus } from './billing';
 import { isBackendConfigured } from './config';
 import { mergePosts } from './sync';
 import { codeFromUrl, savePendingCode } from './referral';
-import { Platform } from 'react-native';
+import { AppState as RNAppState, Platform } from 'react-native';
 import type { Business, NotificationPrefs, Post, PostIdea, SocialConnection } from './types';
 import type { Captured, RawPhoto } from './photo';
 import type { Month } from './report';
@@ -121,6 +121,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!isBackendConfigured) return;
     try { setBilling(await billingStatus()); } catch { /* hors ligne : on garde le dernier état connu */ }
   }, []);
+
+  // Retour dans l'appli (par exemple après avoir payé depuis le lien de l'e-mail, dans un autre onglet ou le navigateur) :
+  // si l'appli était bloquée, on relit l'abonnement pour qu'elle se débloque toute seule, sans rien recharger.
+  const billingRef = useRef<BillingStatus | null>(null);
+  billingRef.current = billing;
+  useEffect(() => {
+    const sub = RNAppState.addEventListener('change', (state) => {
+      if (state === 'active' && billingRef.current?.access === 'expired') refreshBilling();
+    });
+    return () => sub.remove();
+  }, [refreshBilling]);
 
   useEffect(() => {
     (async () => {
