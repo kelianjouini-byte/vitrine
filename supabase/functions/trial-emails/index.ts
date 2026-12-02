@@ -6,6 +6,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { env, handler, HttpError, json } from '../_shared/http.ts';
 import { accessState, founderOffer } from '../_shared/billing.ts';
 import { trialEmail, trialEmailDue } from '../_shared/trialEmails.ts';
+import { sameText } from '../_shared/crypto.ts';
 
 const SENDER = { name: 'Vitrine', email: 'contact@vitrineappli.fr' };
 
@@ -26,7 +27,7 @@ Deno.serve(handler(async (req) => {
   // Mot de passe de la tâche pg_cron : tiré au hasard dans la base (table app_secrets, jamais lisible par l'appli).
   const { data: row } = await db.from('app_secrets').select('value').eq('name', 'trial_emails_cron').maybeSingle();
   const given = req.headers.get('x-cron-secret') ?? '';
-  if (!row?.value || given !== row.value) throw new HttpError(401, 'unauthorized', 'Accès refusé.');
+  if (!row?.value || !sameText(given, row.value)) throw new HttpError(401, 'unauthorized', 'Accès refusé.');
   const apiKey = env('BREVO_API_KEY');
   if (!apiKey) throw new HttpError(503, 'not_configured', 'Brevo n\'est pas configuré (BREVO_API_KEY).');
   const dryRun = new URL(req.url).searchParams.get('dry') === '1';

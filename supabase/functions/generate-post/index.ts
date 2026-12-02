@@ -5,7 +5,7 @@
 // Petit texte posé sur la photo ou la vidéo (story, Reel). Aucun post n'est créé.
 import { requireAccess } from '../_shared/access.ts';
 import { handler, json, HttpError } from '../_shared/http.ts';
-import { requireMerchant, rateLimit } from '../_shared/db.ts';
+import { aiSafetyCap, requireMerchant, rateLimit } from '../_shared/db.ts';
 import { generate, PROMPT_VERSION, containsInventedCommercialInfo, writeOverlay } from '../_shared/openai.ts';
 import { readImagePaths } from '../_shared/photos.ts';
 import { findAdWords, toTone } from '../_shared/prompts.ts';
@@ -14,7 +14,7 @@ import { findAdWords, toTone } from '../_shared/prompts.ts';
 const AI_MAX_IMAGES = 3;
 
 Deno.serve(handler(async (req) => {
-  const { db, userId, business, company } = await requireMerchant(req);
+  const { db, userId, user, business, company } = await requireMerchant(req);
   await requireAccess(db, company);
   const body = await req.json().catch(() => ({}));
   // Photos du carrousel, dans l'ordre (une seule pour un post classique).
@@ -32,6 +32,7 @@ Deno.serve(handler(async (req) => {
 
   // Limitation des coûts : 40 appels à l'IA / heure / boutique (texte du post + petit texte sur l'image).
   await rateLimit(db, 'ai_generations', business.id, 40, 60);
+  await aiSafetyCap(db, user, business.id);
 
   if (body.mode === 'overlay') {
     const { data: signed } = await db.storage.from('post-images').createSignedUrl(imagePath, 600);

@@ -3,14 +3,14 @@
 // de cet utilisateur Meta et on renvoie l'URL de suivi + un code de confirmation.
 import { handler, json, HttpError } from '../_shared/http.ts';
 import { admin } from '../_shared/db.ts';
-import { hmac } from '../_shared/crypto.ts';
+import { hmac, sameText } from '../_shared/crypto.ts';
 import { metaConfig } from '../_shared/meta.ts';
 
 Deno.serve(handler(async (req) => {
   const { appSecret } = metaConfig();
   const form = await req.formData();
   const [sig, payload] = String(form.get('signed_request') ?? '').split('.');
-  if (!sig || !payload || sig !== (await hmac(payload, appSecret))) throw new HttpError(400, 'bad_signature', 'Requête invalide.');
+  if (!sig || !payload || !sameText(sig, await hmac(payload, appSecret))) throw new HttpError(400, 'bad_signature', 'Requête invalide.');
   const data = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
   const code = crypto.randomUUID();
   await admin().from('social_accounts').delete().eq('meta_user_id', String(data.user_id));
