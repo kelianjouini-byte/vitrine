@@ -6,6 +6,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { AppProvider, TAB_ROUTES, useApp } from './src/lib/store';
 import { colors, fonts, glassSurface } from './src/lib/theme';
 import { GlassBackground } from './src/components/GlassBackground';
+import { useSeason } from './src/components/SeasonDecor';
 import { CalendarIcon, GridIcon, HomeIcon, LogoMark, PlanningIcon, SendIcon } from './src/components/icons';
 import { Onboarding } from './src/screens/Onboarding';
 import { Home } from './src/screens/Home';
@@ -61,6 +62,8 @@ function Root() {
   // Un employé qui envoie ses posts au patron a « Mes envois » à la place de « Mes posts ».
   const sendsToPatron = !isPatron && !canPublish;
   const insets = useSafeAreaInsets();
+  // Fête du moment : le fond de l'appli prend ses couleurs (sauf si désactivé dans Réglages).
+  const season = useSeason();
   // Écran d'ouverture court : le temps de charger, avec un minimum pour ne pas « clignoter ».
   const [minDone, setMinDone] = useState(false);
   useEffect(() => {
@@ -87,7 +90,7 @@ function Root() {
   const isTab = (TAB_ROUTES as readonly string[]).includes(route.name);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <GlassBackground />
+      <GlassBackground tint={season?.season.blobs} />
       <View style={{ flex: 1, paddingTop: insets.top, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         {route.name === 'home' && <Home key={route.openAt ?? 'home'} open={Boolean(route.openAt)} />}
         {route.name === 'planning' && <Planning />}
