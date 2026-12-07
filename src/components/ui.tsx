@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle, type StyleProp } from 'react-native';
 import { brand, colors, fonts, glass, glassSurface, greenGradient, radius } from '../lib/theme';
-import { BackIcon, CheckIcon, ChevronIcon, FacebookMark, InstagramMark, VideoIcon } from './icons';
+import { BackIcon, CheckIcon, ChevronIcon, FacebookMark, InstagramMark, LockIcon, VideoIcon } from './icons';
 import type { Platform, Post, SocialConnection } from '../lib/types';
 import { isBackendConfigured } from '../lib/config';
 
@@ -14,6 +14,17 @@ export function Body({ children, soft, size = 16, style, center }: { children: R
     <Text style={[{ fontFamily: fonts.body, fontSize: size, lineHeight: size * 1.4, color: soft ? colors.textSoft : colors.text, textAlign: center ? 'center' : 'left' }, style]}>
       {children}
     </Text>
+  );
+}
+
+/** Petite ligne rassurante sous le bouton de paiement : cadenas + « Paiement sécurisé par stripe ». */
+export function SecurePayment() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }} accessible accessibilityLabel="Paiement sécurisé par Stripe">
+      <LockIcon size={15} color={colors.textSoft} />
+      <Text style={{ fontFamily: fonts.body, fontSize: 14, color: colors.textSoft }}>Paiement sécurisé par</Text>
+      <Text style={{ fontFamily: fonts.body, fontSize: 16, fontWeight: '800', letterSpacing: -0.4, color: '#635BFF' }}>stripe</Text>
+    </View>
   );
 }
 
