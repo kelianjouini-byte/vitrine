@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform as RNPlatform, Pressable, ScrollView, Text, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
-import { BackButton, Badge, Body, Button, Card, Field, IconTile, Label, Notice, Title } from '../components/ui';
+import { BackButton, Badge, Body, Button, Card, Field, IconTile, Label, Notice, SecurePayment, Title } from '../components/ui';
 import { StarIcon } from '../components/icons';
 import { EmailPasswordForm } from '../components/AccountForms';
 import { DeleteAccount } from '../components/DeleteAccount';
@@ -262,9 +262,8 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
                 ) : null}
               </Card>
               <Button title={chosen.id === 'founder' ? "Choisir l'offre fondateur" : `Choisir l'offre ${chosen.name}`} loading={busy} onPress={() => run(async () => checkoutUrl(choice, returnUrl(), await verifyCode()))} />
-              <Body soft size={15} center>
-                {trialEnd && trialDays ? `Vous ne payez rien avant le ${frenchDate(trialEnd)}. ` : ''}Paiement sécurisé par carte bancaire avec Stripe.
-              </Body>
+              <SecurePayment />
+              {trialEnd && trialDays ? <Body soft size={15} center>Vous ne payez rien avant le {frenchDate(trialEnd)}.</Body> : null}
               {error && <Notice tone="red" title={error} />}
             </>
           )}

@@ -71,6 +71,7 @@ export const ThumbUpIcon = ({ size, color = '#000' }: P) => (
 export const ThumbDownIcon = ({ size, color = '#000' }: P) => (
   <S size={size}><Path d="M17 14V4h3v10h-3Zm0 0-4 7a2 2 0 0 1-2-2.5l.7-3.5H6a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 7.2 4H17" {...st(color)} /></S>
 );
+export const LockIcon = ({ size, color = '#000' }: P) => (<S size={size}><Rect x={4.5} y={10.5} width={15} height={10} rx={2.5} {...st(color)} /><Path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" {...st(color)} /></S>);
 export const ClockIcon = ({ size, color = '#000' }: P) => (<S size={size}><Circle cx={12} cy={12} r={8.5} {...st(color)} /><Path d="M12 7.5V12l3 2" {...st(color)} /></S>);
 export const EyeIcon = ({ size, color = '#000' }: P) => (
   <S size={size}><Path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" {...st(color)} /><Circle cx={12} cy={12} r={3} {...st(color)} /></S>
