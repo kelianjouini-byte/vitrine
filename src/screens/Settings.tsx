@@ -14,6 +14,7 @@ import { nudgeHour } from '../lib/dailyNudge';
 import { NUDGE_HOURS } from '../../supabase/functions/_shared/nudges';
 import { accountState, FriendlyError, protectAccount, removeShop, saveBusinessRemote, signOut, type AccountState } from '../lib/api';
 import { EmailPasswordForm } from '../components/AccountForms';
+import { normalizePhone, phoneError } from '../lib/phone';
 import { DeleteAccount } from '../components/DeleteAccount';
 
 /** Pages légales publiques (public/confidentialite, public/conditions), servies par GitHub Pages. */
@@ -87,6 +88,11 @@ export function Settings() {
 
       <Label>Carte d'identité de la boutique</Label>
       <IdentityCard />
+
+      {!business?.mainBusinessId && <>
+        <Label>Mon numéro de téléphone</Label>
+        <PhoneCard />
+      </>}
       </>}
 
       <DailyNudge />
@@ -192,6 +198,42 @@ function IdentityCard() {
       <IdentityFields value={form} onChange={(v) => { setForm(v); setStatus(null); }} />
       {status && <Notice tone={status.ok ? 'green' : 'red'} title={status.text} />}
       <Button title="Enregistrer" loading={saving} disabled={!changed} onPress={submit} />
+    </Card>
+  );
+}
+
+/** Numéro du commerçant (obligatoire à l'inscription depuis le 17 déc. 2026) : vu seulement par l'équipe Vitrine, pour l'aider. */
+function PhoneCard() {
+  const { business, saveBusiness } = useApp();
+  const b = business!;
+  const [phone, setPhone] = useState(b.phone ?? '');
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const error = phoneError(phone);
+  const changed = (normalizePhone(phone) ?? '') !== (b.phone ?? '');
+
+  async function submit() {
+    if (error) return;
+    setSaving(true);
+    setStatus(null);
+    const next = { ...b, phone: normalizePhone(phone) ?? '' };
+    try {
+      const id = await saveBusinessRemote(next);
+      await saveBusiness({ ...next, phone: next.phone || undefined, id: id ?? next.id });
+      setPhone(next.phone);
+      setStatus({ ok: true, text: "C'est enregistré." });
+    } catch (e) {
+      setStatus({ ok: false, text: e instanceof FriendlyError ? e.message : "L'enregistrement a échoué. Réessayez." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card style={{ gap: 14 }}>
+      <Field label="Votre téléphone" value={phone} onChangeText={(v) => { setPhone(v); setStatus(null); }} placeholder="Ex. : 06 12 34 56 78" keyboardType="phone-pad" autoComplete="tel" error={phone.trim().length >= 10 ? error : ''} hint="Seule l'équipe Vitrine le voit, pour vous aider si besoin. Jamais publié." />
+      {status && <Notice tone={status.ok ? 'green' : 'red'} title={status.text} />}
+      <Button title="Enregistrer" loading={saving} disabled={!changed || Boolean(error) || !phone.trim()} onPress={submit} />
     </Card>
   );
 }

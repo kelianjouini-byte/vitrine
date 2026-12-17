@@ -6,6 +6,7 @@
  * et l'écran l'affiche clairement.
  */
 import type { StatsMap } from './stats';
+import { normalizePhone } from './phone';
 import * as Crypto from 'expo-crypto';
 import { supabase } from './supabase';
 import type { Business, GeneratedPost, Platform, PostIdea, PublicationResult, SocialConnection, Tone } from './types';
@@ -254,6 +255,7 @@ export function toBusiness(data: BusinessRow): Business {
     specialties: data.specialties ?? undefined,
     strengths: data.strengths ?? undefined,
     employeeCount: data.employee_count ?? undefined,
+    phone: data.phone ?? undefined,
   };
 }
 
@@ -340,10 +342,13 @@ export async function saveBusinessRemote(b: Business): Promise<string | undefine
     specialties: b.specialties ?? null,
     strengths: b.strengths?.trim() || null,
     ...(b.employeeCount ? { employee_count: b.employeeCount } : {}),
+    // Seulement sur la boutique principale (le numéro est celui du commerçant).
+    ...(!b.mainBusinessId && b.phone !== undefined ? { phone: normalizePhone(b.phone) } : {}),
   };
-  // Colonne employee_count pas encore créée dans la base : on enregistre le reste sans bloquer.
-  const missingColumn = (e: { message?: string; code?: string } | null) => Boolean(e && 'employee_count' in fields && (e.code === 'PGRST204' || /employee_count/.test(e.message ?? '')));
-  const lean = () => { const { employee_count: _drop, ...rest } = fields as typeof fields & { employee_count?: string }; return rest; };
+  // Colonne facultative pas encore créée dans la base (employee_count, phone) : on enregistre le reste sans bloquer.
+  const OPTIONAL = ['employee_count', 'phone'];
+  const missingColumn = (e: { message?: string; code?: string } | null) => Boolean(e && OPTIONAL.some((c) => c in fields) && (e.code === 'PGRST204' || OPTIONAL.some((c) => (e.message ?? '').includes(c))));
+  const lean = () => Object.fromEntries(Object.entries(fields).filter(([k]) => !OPTIONAL.includes(k))) as typeof fields;
   // Boutique déjà enregistrée (principale ou ajoutée) : on la met à jour par son id.
   // Un patron ajouté à l'équipe modifie ainsi la boutique de l'entreprise, sans s'en créer une.
   if (b.id) {

@@ -18,6 +18,7 @@ import { useApp } from '../lib/store';
 import { accountState, createAccount, detectBusiness, saveBusinessRemote, signInWithPassword, suggestOccasionKeys, FriendlyError } from '../lib/api';
 import { isBackendConfigured } from '../lib/config';
 import type { Business, Tone } from '../lib/types';
+import { normalizePhone, phoneError } from '../lib/phone';
 
 const STEPS = 4;
 
@@ -114,6 +115,8 @@ export function Onboarding() {
     if (!form.businessType) e.businessType = 'Choisissez ou écrivez votre métier.';
     if (!form.city?.trim()) e.city = 'Indiquez votre ville.';
     if (!/^\d{5}$/.test(form.postalCode?.trim() ?? '')) e.postalCode = 'Le code postal a 5 chiffres.';
+    if (!form.phone?.trim()) e.phone = 'Indiquez votre numéro de téléphone.';
+    else if (phoneError(form.phone)) e.phone = phoneError(form.phone);
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -134,6 +137,7 @@ export function Onboarding() {
       specialties: form.specialties?.trim() || undefined,
       strengths: form.strengths?.trim() || undefined,
       employeeCount: form.employeeCount,
+      phone: normalizePhone(form.phone) ?? undefined,
     };
     try {
       // Métier hors liste : l'IA choisit les occasions qui lui conviennent (sinon, toutes restent proposées).
@@ -208,6 +212,7 @@ export function Onboarding() {
             <Body soft>Écrivez le nom et le code postal : Vitrine retrouve votre boutique et remplit le reste.</Body>
             {noShopYet ? <Body size={15}>Vous êtes connecté. Aucune boutique n'est encore enregistrée sur ce compte : créez-la ci-dessous.</Body> : null}
             <Field label="Votre prénom" value={form.ownerFirstName} onChangeText={(v) => set('ownerFirstName', v)} placeholder="Ex. : Marie" error={errors.ownerFirstName} autoComplete="given-name" />
+            <Field label="Votre téléphone" value={form.phone} onChangeText={(v) => set('phone', v)} placeholder="Ex. : 06 12 34 56 78" keyboardType="phone-pad" autoComplete="tel" error={errors.phone} hint="Seule l'équipe Vitrine le voit, pour vous aider si besoin. Il n'est jamais publié." />
             <Field label="Nom de la boutique" value={form.businessName} onChangeText={(v) => { set('businessName', v); }} placeholder="Ex. : Fleurs de Marie" error={errors.businessName} />
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1.3 }}><Field label="Code postal" value={form.postalCode} onChangeText={(v) => { set('postalCode', v.replace(/\D/g, '').slice(0, 5)); setPickedShop(null); }} placeholder="Ex. : 13100" keyboardType="number-pad" error={errors.postalCode} /></View>

@@ -35,6 +35,7 @@ npx expo start --web        # ou l'ouvrir dans le navigateur
 | `META_GRAPH_VERSION` | secrets Supabase | Version Graph API (défaut `v23.0`) |
 | `TOKEN_ENCRYPTION_KEY` | secrets Supabase | Chiffrement des jetons Meta (`openssl rand -base64 32`) |
 | `PUBLIC_SITE_URL` | secrets Supabase | Site public (pages légales, suivi de suppression) |
+| `ADMIN_USER_IDS` | secrets Supabase (facultatif) | Comptes qui ouvrent le tableau de bord privé `/tableau-de-bord/` (par défaut : celui de Kelian) |
 | `PUBLIC_APP_URL` | secrets Supabase | Facultatif : adresse de la version web, seule adresse https autorisée au retour de la connexion Meta (par défaut `https://vitrineappli.fr/` ; l'ancienne adresse `https://kelianjouini-byte.github.io/vitrine/` reste acceptée) |
 | `STRIPE_SECRET_KEY` | secrets Supabase | Paiement des abonnements (clé secrète Stripe, `sk_test_…` ou `sk_live_…`) |
 | `STRIPE_WEBHOOK_SECRET` | secrets Supabase | Vérifie que les messages du webhook viennent bien de Stripe (`whsec_…`) |
