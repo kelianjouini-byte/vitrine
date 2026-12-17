@@ -49,6 +49,8 @@ export interface TrialEmailData {
   extraShops: number;
   offers: EmailOffer[];
   appUrl: string;
+  /** Grande équipe déclarée (6 personnes ou plus) : on lui présente aussi Vitrine Équipe. */
+  bigTeam?: boolean;
 }
 
 export interface TrialEmail {
@@ -60,6 +62,9 @@ export interface TrialEmail {
 /** Mentions légales en bas de chaque e-mail (identique au site, page Mentions légales). */
 export const LEGAL = 'Vitrine · Kelian Jouini, entrepreneur individuel · 2245 route de Berre, 13510 Éguilles · SIREN 132 540 014 · TVA non applicable, art. 293 B du CGI';
 export const CONTACT = 'contact@vitrineappli.fr';
+
+/** Ce que comprend chaque offre (même phrase que l'appli et le site). */
+export const INCLUDED = 'Tout est compris dans chaque offre : employés illimités, 150 textes écrits par l\'IA chaque mois (environ 5 par jour, et vous pouvez toujours écrire vous-même), la publication sur Instagram et Facebook, le planning, les fêtes de votre métier et le bilan du mois.';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const nb = (n: number) => n.toLocaleString('fr-FR');
@@ -99,6 +104,17 @@ function offerTexts(d: TrialEmailData): OfferText[] {
   return out;
 }
 
+/** Vitrine Équipe, présentée seulement aux boutiques avec une grande équipe (pas une 4e colonne pour tout le monde). */
+function teamOffer(d: TrialEmailData): OfferText | null {
+  const team = d.offers.find((o) => o.id === 'team');
+  if (!team || !d.bigTeam) return null;
+  return {
+    name: 'Vitrine Équipe', price: euros(team.priceCents), highlight: false, url: team.payUrl,
+    lines: ['Pour une boutique avec une grande équipe : employés illimités et 600 textes écrits par l\'IA chaque mois. Sans engagement.'],
+    button: 'Choisir Vitrine Équipe',
+  };
+}
+
 function results(d: TrialEmailData): string | null {
   if (d.published <= 0) return null;
   const posts = `${nb(d.published)} publication${d.published > 1 ? 's' : ''}`;
@@ -136,6 +152,7 @@ export function trialEmail(kind: TrialEmailKind, d: TrialEmailData, now = new Da
     ? `Pour continuer sans interruption, choisissez votre offre. Rien ne sera prélevé avant le ${end}.`
     : 'Pour continuer, choisissez votre offre :');
   const offers = offerTexts(d);
+  const team = teamOffer(d);
   const extra = extraShopsLine(d);
   const steps = [
     'Choisissez l\'offre qui vous convient et appuyez sur son bouton.',
@@ -155,19 +172,21 @@ export function trialEmail(kind: TrialEmailKind, d: TrialEmailData, now = new Da
   const text = [
     hello, '', ...intro, '',
     ...offers.flatMap((o) => [`${o.name} : ${o.price} par mois`, ...o.lines.map((l) => `  ${l}`), `  ${o.button} : ${o.url}`, '']),
+    ...(team ? [`Une grande équipe ? ${team.name} : ${team.price} par mois`, ...team.lines.map((l) => `  ${l}`), `  ${team.button} : ${team.url}`, ''] : []),
     ...(extra ? [extra, ''] : []),
+    INCLUDED, '',
     'Comment ça se passe :', ...steps.map((s, i) => `${i + 1}. ${s}`), '',
     'Paiement sécurisé', ...safety, '',
     nothing, '', `Une question ? Répondez simplement à cet e-mail, ou écrivez à ${CONTACT}. Je vous réponds moi-même.`, '', sign, '', `Vous préférez passer par l'appli ? ${d.appUrl} (Réglages, puis Mon abonnement)`, '',
     '--', LEGAL, why,
   ].join('\n');
 
-  const html = emailHtml(kind, d, { subject, preheader, hello, intro, offers, extra, steps, nothing, sign, why, end, n });
+  const html = emailHtml(kind, d, { subject, preheader, hello, intro, offers, team, extra, steps, nothing, sign, why, end, n });
   return { subject, html, text };
 }
 
 interface Parts {
-  subject: string; preheader: string; hello: string; intro: string[]; offers: OfferText[]; extra: string | null;
+  subject: string; preheader: string; hello: string; intro: string[]; offers: OfferText[]; team: OfferText | null; extra: string | null;
   steps: string[]; nothing: string; sign: string; why: string; end: string; n: number;
 }
 
@@ -254,8 +273,18 @@ ${stats}
 <tr><td class="pad" style="padding:0 40px 6px">
 <p style="margin:0 0 14px;font-family:${SERIF};font-size:22px;font-weight:bold;color:${C.text}">Choisissez votre offre</p>
 <table role="presentation" width="100%" height="100%" cellpadding="0" cellspacing="0" border="0"><tr>${x.offers.map(offerCol).join('')}</tr></table>
+${x.team ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;border:1px solid ${C.line};border-radius:14px;background:${C.greenSoft}"><tr>
+<td class="col" valign="middle" style="padding:16px 18px;font-family:${SANS}">
+<p style="margin:0 0 4px;font-size:13px;font-weight:bold;letter-spacing:0.04em;text-transform:uppercase;color:${C.green}">Une grande équipe ?</p>
+<p style="margin:0 0 4px;font-size:17px;font-weight:bold;color:${C.text}">${esc(x.team.name)} · ${esc(x.team.price)} / mois</p>
+${x.team.lines.map((l) => `<p style="margin:0;font-size:14px;line-height:1.45;color:${C.text}">${esc(l)}</p>`).join('')}
+</td>
+<td class="col" width="200" valign="middle" style="padding:16px 18px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background:${C.green};border-radius:10px">
+<a href="${esc(x.team.url)}" style="display:block;padding:13px 10px;font-family:${SANS};font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none">${esc(x.team.button)}</a>
+</td></tr></table></td></tr></table>` : ''}
 ${x.extra ? p(x.extra, `font-size:14px;color:${C.soft}`) : ''}
-<p style="margin:4px 0 0;font-family:${SANS};font-size:14px;color:${C.soft}">Tout est compris dans chaque offre : les textes, la publication sur Instagram et Facebook, le planning, les fêtes de votre métier et le bilan du mois.</p>
+<p style="margin:4px 0 0;font-family:${SANS};font-size:14px;color:${C.soft}">${esc(INCLUDED)}</p>
 </td></tr>
 
 <tr><td class="pad" style="padding:30px 40px 10px">

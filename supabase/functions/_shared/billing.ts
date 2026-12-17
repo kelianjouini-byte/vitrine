@@ -3,14 +3,18 @@
  * 15 jours offerts, puis « Mensuel » (sans engagement) ou « Annuel » (engagement 12 mois, payé chaque mois).
  */
 
-export type PlanId = 'monthly' | 'annual' | 'founder';
-export const PLAN_IDS: PlanId[] = ['monthly', 'annual', 'founder'];
+/**
+ * team = « Vitrine Équipe » (décision de Kelian, 4 et 17 déc. 2026) : UNE boutique avec beaucoup d'employés
+ * (grande surface, franchisé), 69 € par mois sans engagement, 600 textes écrits par l'IA par mois au lieu de 150.
+ */
+export type PlanId = 'monthly' | 'annual' | 'founder' | 'team';
+export const PLAN_IDS: PlanId[] = ['monthly', 'annual', 'founder', 'team'];
 /** Essai gratuit (décision de Kelian, 5 nov. 2026) : 15 jours, sans carte bancaire. */
 export const TRIAL_DAYS = 15;
 const DAY = 86_400_000;
 
 export function isPlanId(v: unknown): v is PlanId {
-  return v === 'monthly' || v === 'annual' || v === 'founder';
+  return v === 'monthly' || v === 'annual' || v === 'founder' || v === 'team';
 }
 
 /**
@@ -42,6 +46,18 @@ export function founderOffer(
   const left = open ? Math.max(0, places - taken) : 0;
   const hadIt = mine?.founder_number != null || mine?.plan === 'founder';
   return { open, places, taken, left, eligible: open && left > 0 && !hadIt, number: mine?.founder_number ?? null };
+}
+
+/**
+ * Changer d'offre sans repasser par le paiement (la carte est déjà enregistrée chez Stripe) :
+ * - passer à Vitrine Équipe depuis Mensuel, Annuel ou Fondateur (plus de textes) ;
+ * - revenir de Vitrine Équipe au Mensuel.
+ * Le reste (ex. Mensuel -> Annuel) passe par contact@vitrineappli.fr.
+ */
+export function canSwitchPlan(from: string | null | undefined, to: PlanId): boolean {
+  if (to === 'team') return from === 'monthly' || from === 'annual' || from === 'founder';
+  if (to === 'monthly') return from === 'team';
+  return false;
 }
 
 /** Fin de l'essai gratuit : 15 jours après la création de la boutique. */

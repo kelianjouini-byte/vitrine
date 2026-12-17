@@ -1,6 +1,7 @@
 // Abonnement du commerçant. POST {action}
 //  - 'status'   : offres, fin de l'essai gratuit (15 jours), accès (essai, payé, terminé), abonnement en cours, paiement activé ou non
 //  - 'checkout' : {plan, returnUrl, referralCode?} -> lien vers la page de paiement Stripe (carte enregistrée, 1er prélèvement à la fin de l'essai gratuit)
+//  - 'switch'   : {plan} -> change d'offre en cours d'abonnement (Mensuel/Annuel/Fondateur -> Vitrine Équipe, ou retour au Mensuel)
 //  - 'portal'   : {returnUrl} -> lien vers l'espace Stripe (carte, factures, résiliation selon l'offre)
 // Les changements d'état arrivent ensuite par le webhook Stripe (fonction stripe-webhook).
 import { handler, json, HttpError, env } from '../_shared/http.ts';
@@ -10,6 +11,8 @@ import { portalConfiguration, stripe, stripeConfigured } from '../_shared/stripe
 import { createCheckout, founderFor } from '../_shared/checkout.ts';
 import { companyMonthlyCents, isPatron } from '../_shared/team.ts';
 import { findReferrer } from '../_shared/referralServer.ts';
+import { aiTextsFor } from '../_shared/aiQuotaServer.ts';
+import { switchPlan } from '../_shared/planChange.ts';
 
 /** On ne renvoie le commerçant que vers l'appli Vitrine (jamais vers une adresse donnée par un tiers). */
 function safeReturn(url: unknown): string {
@@ -21,7 +24,7 @@ function safeReturn(url: unknown): string {
 
 Deno.serve(handler(async (req) => {
   // L'abonnement est celui de l'entreprise (boutique principale), quelle que soit la boutique ouverte.
-  const { db, user, company: business, member } = await requireMerchant(req);
+  const { db, user, company: business, business: shop, member } = await requireMerchant(req);
   const body = await req.json().catch(() => ({}));
   const { data: sub } = await db.from('subscriptions').select('*').eq('business_id', business.id).maybeSingle();
   // Boutiques de l'entreprise (la principale en premier) : la 1re au prix de l'offre, les autres au prix « boutique en plus ».
@@ -32,11 +35,13 @@ Deno.serve(handler(async (req) => {
 
   if (body.action === 'status') {
     const access = accessState(business.created_at, sub);
+    // Compteur des textes écrits par l'IA ce mois-ci, pour la boutique ouverte (visible aussi par les employés).
+    const { texts: aiTexts } = await aiTextsFor(db, shop, business);
     // Un employé n'a besoin que de savoir si l'appli est ouverte (il ne voit ni les prix ni le paiement).
     if (!isPatron(member.role)) {
-      return json({ configured: stripeConfigured(), access, role: member.role, trialStartedAt: business.created_at, trialEndsAt: trialEndsAt(business.created_at).toISOString(), plans: [], subscription: null, shops: [], founder: null });
+      return json({ configured: stripeConfigured(), access, role: member.role, trialStartedAt: business.created_at, trialEndsAt: trialEndsAt(business.created_at).toISOString(), plans: [], subscription: null, shops: [], founder: null, aiTexts });
     }
-    const { data: plans } = await db.from('plans').select('id, name, monthly_price_cents, commitment_months, extra_shop_price_cents').in('id', PLAN_IDS);
+    const { data: plans } = await db.from('plans').select('id, name, monthly_price_cents, commitment_months, extra_shop_price_cents, active, limits').in('id', PLAN_IDS);
     const current = (plans ?? []).find((p) => p.id === sub?.plan);
     return json({
       configured: stripeConfigured(),
@@ -47,6 +52,7 @@ Deno.serve(handler(async (req) => {
       plans: plans ?? [],
       shops: [{ id: business.id, name: `${business.business_name} · ${business.city}` }, ...(extraShops ?? []).map((s) => ({ id: s.id, name: `${s.business_name} · ${s.city}` }))],
       founder: await founder(),
+      aiTexts,
       monthlyTotalCents: current ? companyMonthlyCents(current.monthly_price_cents, current.extra_shop_price_cents, 1 + extraCount) : null,
       subscription: sub && sub.stripe_subscription_id
         ? {
@@ -73,6 +79,13 @@ Deno.serve(handler(async (req) => {
       successUrl: `${back}${sep}paiement=ok`, cancelUrl: `${back}${sep}paiement=annule`,
     });
     return json({ url });
+  }
+
+  // Changer d'offre en cours d'abonnement : passer à Vitrine Équipe, ou en revenir au Mensuel.
+  if (body.action === 'switch') {
+    if (!isPlanId(body.plan)) throw new HttpError(400, 'bad_plan', 'Offre inconnue.');
+    await switchPlan(db, business.id, sub, body.plan);
+    return json({ ok: true });
   }
 
   if (body.action === 'portal') {

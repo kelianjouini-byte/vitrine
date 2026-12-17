@@ -47,7 +47,7 @@ Deno.serve(handler(async (req) => {
   const from = new Date(now.getTime() - 19 * 86_400_000).toISOString();
   const to = new Date(now.getTime() - 10 * 86_400_000).toISOString();
   const { data: companies, error } = await db.from('businesses')
-    .select('id, owner_id, owner_first_name, business_name, created_at')
+    .select('id, owner_id, owner_first_name, business_name, created_at, employee_count')
     .is('main_business_id', null).not('owner_id', 'is', null)
     .gte('created_at', from).lte('created_at', to);
   if (error) throw error;
@@ -85,6 +85,7 @@ Deno.serve(handler(async (req) => {
     const mail = trialEmail(kind, {
       firstName: c.owner_first_name, businessName: c.business_name, businessCreatedAt: c.created_at,
       published: published ?? 0, views, founderLeft: founderHere, extraShops: shops?.length ?? 0, offers, appUrl,
+      bigTeam: c.employee_count === '6-10' || c.employee_count === '11+',
     }, now);
     if (dryRun) { due.push(`${kind}:${c.id}`); continue; }
 

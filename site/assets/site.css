@@ -562,3 +562,31 @@ footer .brand svg{color:#fff}
 .bg-dark .feat .fi{background:rgba(242,182,109,.18);color:var(--orange)}
 .bg-dark .section-head .eyebrow::before{background:var(--orange)}
 .band + .band{margin-top:24px}
+
+/* Page Vitrine Équipe : tableau « aujourd'hui dans votre magasin » (illustration en HTML) */
+.team-board{max-width:480px;margin-left:auto;padding:26px 24px 20px;display:grid;gap:12px}
+.tb-title{font:600 22px var(--serif);margin-bottom:4px}
+.tb-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.78);border:1px solid rgba(36,51,43,.08)}
+.tb-row div{flex:1;min-width:0;display:grid}
+.tb-row b{font-size:15.5px}
+.tb-row span:not(.tb-av){font-size:14.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-av{width:38px;height:38px;border-radius:50%;background:var(--g-light);color:var(--g);display:grid;place-items:center;font-weight:700;flex:none}
+.tb-av.o{background:#FCEBD3;color:#9A5B12}
+.tb-row em{font-style:normal;font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+.tb-ok{background:var(--g-light);color:var(--g-dark)}
+.tb-wait{background:#FCEBD3;color:#9A5B12}
+.tb-count{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:6px;font-size:15px;color:var(--ink-2)}
+.tb-count b{color:var(--ink)}
+.tb-count i{grid-column:1/-1;height:10px;border-radius:5px;background:rgba(36,51,43,.1);position:relative;overflow:hidden}
+.tb-count i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--g);border-radius:5px}
+.tb-note{font-size:12.5px;color:var(--ink-2);text-align:right}
+.prices.one{grid-template-columns:minmax(0,480px);justify-content:center}
+@media (max-width:860px){.team-board{margin:0 auto}}
+.team-cta{display:flex;align-items:center;gap:22px;max-width:880px;margin:22px auto 0;padding:24px 28px;text-decoration:none;color:inherit;border:1.5px solid rgba(47,118,88,.35)}
+.team-cta .tc-main{flex:1;display:grid;gap:4px}
+.team-cta .tc-main b{font:600 22px var(--serif)}
+.team-cta .tc-main > span:not(.eyebrow){color:var(--ink-2);font-size:16.5px}
+@media (max-width:760px){.team-cta{flex-direction:column;align-items:flex-start}}
+/* 6 onglets dans le menu : sur un écran d'ordinateur moyen, le bouton prend sa version courte pour rester sur une ligne. */
+.nav .btn.nav-cta{white-space:nowrap}
+@media (max-width:1440px){.nav-cta .long{display:none}.nav-cta .short{display:inline}.nav-links{gap:18px}}

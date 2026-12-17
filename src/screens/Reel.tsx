@@ -10,7 +10,7 @@ import { colors, fonts, radius } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { isBackendConfigured } from '../lib/config';
 import {
-  ensureSession, exampleCaption, FriendlyError, generatePost, metaConfigured, NotConfiguredError, publishReel, publishStory,
+  AiLimitError, ensureSession, exampleCaption, FriendlyError, generatePost, metaConfigured, NotConfiguredError, publishReel, publishStory,
   saveBusinessRemote, submitReel, submitStory, uploadPhoto, uploadVideo,
 } from '../lib/api';
 import { upcomingEvents } from '../lib/events';
@@ -50,6 +50,8 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
   const [hashtags, setHashtags] = useState('');
   const [editing, setEditing] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
+  // Textes du mois tous utilisés : le titre du message change (ce n'est pas une légende d'exemple).
+  const [limitReached, setLimitReached] = useState(false);
   const [platforms, setPlatforms] = useState<Platform[]>(() => defaultPlatforms(connections));
   // Le patron ne peut pas publier vers un réseau pas connecté : on le dit avant, plutôt qu'un faux « envoyé ».
   const blocked = canPublish && unconnectedPlatforms(platforms, connections).length > 0;
@@ -98,6 +100,15 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
   /** IA pas branchée ou en panne : un texte d'exemple, clairement annoncé, à modifier. */
   function showExample(e: unknown) {
     const ex = exampleCaption(b, occasion);
+    if (e instanceof AiLimitError) {
+      // Textes du mois utilisés : le commerçant écrit sa légende lui-même (les hashtags de sa ville restent).
+      setCaption('');
+      setHashtags(ex.hashtags.join(' '));
+      setAiNotice(`${e.message} Écrivez votre légende dans le cadre ci-dessous.`);
+      setLimitReached(true);
+      setEditing(true);
+      return;
+    }
     setCaption(ex.instagramCaption);
     setHashtags(ex.hashtags.join(' '));
     setAiNotice(e instanceof NotConfiguredError
@@ -112,6 +123,7 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
     try {
       await writeCaption(cover.path);
     } catch (e) {
+      if (e instanceof AiLimitError) setLimitReached(true);
       setError(e instanceof FriendlyError ? e.message : "La nouvelle légende n'a pas pu être écrite. Votre texte est toujours là.");
     } finally {
       setWriting(false);
@@ -244,7 +256,7 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
         </>
       )}
 
-      {aiNotice ? <Notice tone="orange" title="Légende d'exemple" text={aiNotice} /> : !writing && (
+      {aiNotice ? <Notice tone="orange" title={limitReached ? 'Vos textes du mois sont utilisés' : "Légende d'exemple"} text={aiNotice} /> : !writing && (
         <View style={{ backgroundColor: colors.greenSoft, borderRadius: radius.sm + 2, padding: 12, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <SparkIcon size={18} color={colors.green} />
           <Text style={{ color: colors.green, fontWeight: '700', flex: 1, fontFamily: fonts.body }}>Écrit par l'IA · ton {toneLabel(b.tone ?? DEFAULT_TONE)}</Text>
@@ -274,7 +286,7 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
       {!writing && !editing && (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button title="Modifier" kind="secondary" icon={<PencilIcon size={18} color={colors.green} />} onPress={() => setEditing(true)} style={{ flex: 1 }} />
-          {cover.path && <Button title="Autre texte" kind="secondary" icon={<RefreshIcon size={18} color={colors.green} />} onPress={again} style={{ flex: 1 }} />}
+          {cover.path && !limitReached && <Button title="Autre texte" kind="secondary" icon={<RefreshIcon size={18} color={colors.green} />} onPress={again} style={{ flex: 1 }} />}
         </View>
       )}
 
