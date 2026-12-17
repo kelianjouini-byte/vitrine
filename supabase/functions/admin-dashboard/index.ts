@@ -7,6 +7,15 @@ import { admin } from '../_shared/db.ts';
 import { buildDashboard, isAdmin, parisMonthStart } from '../_shared/adminDashboard.ts';
 
 const DAY = 86_400_000;
+const SHOP_COLUMNS = 'id, owner_id, main_business_id, owner_first_name, business_name, business_type, city, employee_count, created_at';
+
+// La colonne « phone » arrive avec la migration 20261217140000 : tant qu'elle n'existe pas, on lit sans elle.
+async function loadBusinesses() {
+  const db = admin();
+  const withPhone = await db.from('businesses').select(`${SHOP_COLUMNS}, phone`);
+  if (!withPhone.error) return withPhone;
+  return await db.from('businesses').select(SHOP_COLUMNS);
+}
 
 Deno.serve(handler(async (req) => {
   if (req.method !== 'POST') throw new HttpError(405, 'method', 'Méthode refusée.');
@@ -25,7 +34,7 @@ Deno.serve(handler(async (req) => {
   const since = new Date(Math.min(monthStart.getTime(), now.getTime() - 60 * DAY)).toISOString();
 
   const [businesses, subscriptions, plans, team, social, posts, ai] = await Promise.all([
-    db.from('businesses').select('id, owner_id, main_business_id, owner_first_name, business_name, business_type, city, employee_count, created_at'),
+    loadBusinesses(),
     db.from('subscriptions').select('business_id, plan, status, stripe_subscription_id, cancel_at_period_end, founder_number, current_period_end'),
     db.from('plans').select('id, name, monthly_price_cents, extra_shop_price_cents, places, active, limits'),
     db.from('team_members').select('company_id, role'),

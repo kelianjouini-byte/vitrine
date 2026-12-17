@@ -328,6 +328,7 @@
     return '<div class="k-shops">' + shops + '</div><div class="k-facts">'
       + '<span>Patron : <b>' + esc(c.ownerFirstName) + '</b></span>'
       + '<span>E-mail : <b>' + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : 'pas encore donné') + '</b></span>'
+      + '<span>Téléphone : <b>' + (c.phone ? '<a href="tel:' + esc(c.phone.replace(/\s/g, '')) + '">' + esc(c.phone) + '</a>' : 'pas donné') + '</b></span>'
       + '<span>Inscrite le <b>' + date(c.createdAt) + '</b></span>'
       + '<span>Taille déclarée : <b>' + esc(TEAM[c.declaredTeam] || 'non dite') + '</b></span>'
       + '<span>Comptes ajoutés dans l\'appli : <b>' + plural(c.employees, 'employé', 'employés') + (c.teamAccounts - c.employees ? ', ' + plural(c.teamAccounts - c.employees, 'patron', 'patrons') : '') + '</b></span>'

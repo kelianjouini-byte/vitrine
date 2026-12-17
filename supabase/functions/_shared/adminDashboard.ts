@@ -60,6 +60,8 @@ export interface CompanyLine {
   name: string;
   ownerFirstName: string;
   email: string | null;
+  /** Téléphone donné par le commerçant (facultatif). */
+  phone: string | null;
   trade: string;
   city: string;
   createdAt: string;
@@ -197,6 +199,7 @@ export function buildDashboard(input: DashboardInput): Dashboard {
       name: b.business_name,
       ownerFirstName: b.owner_first_name,
       email: input.emails[b.owner_id] ?? null,
+      phone: b.phone ?? null,
       trade: b.business_type,
       city: b.city,
       createdAt: b.created_at,
