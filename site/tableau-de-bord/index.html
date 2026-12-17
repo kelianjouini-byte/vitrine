@@ -78,10 +78,8 @@
   .k-net{display:inline-flex;gap:6px}
   .k-net span{font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid var(--line);color:#9AA39D}
   .k-net span.k-on{background:var(--g-light);border-color:transparent;color:#1F5F45}
-  tr.k-row.k-open td{background:#E4F2E9;border-bottom-color:transparent}
-  tr.k-row.k-open td:first-child{box-shadow:inset 4px 0 0 var(--g)}
-  tr.k-row.k-open:hover td{background:#DCEFE3}
-  tr.k-detail td{background:#EEF7F1;padding:16px 18px 18px;box-shadow:inset 4px 0 0 var(--g);border-bottom:2px solid #CFE6D8}
+  tr.k-row.k-open td{border-bottom-color:transparent}
+  tr.k-detail td{background:#E4F2E9;padding:16px 18px 18px;border-radius:0 0 14px 14px;border-bottom:1px solid var(--line)}
   .k-shops{display:grid;gap:8px}
   .k-shop{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px}
   .k-shop .k-nm{min-width:220px}
@@ -341,7 +339,8 @@
 
   $('rows').addEventListener('click', function (e) {
     var tr = e.target.closest('tr.k-row'); if (!tr || e.target.closest('a')) return;
-    open[tr.dataset.id] = !open[tr.dataset.id]; rows();
+    // Une seule boutique ouverte à la fois : ouvrir une autre referme la précédente.
+    var was = open[tr.dataset.id]; open = {}; if (!was) open[tr.dataset.id] = true; rows();
   });
   document.querySelectorAll('.k-chip').forEach(function (b) {
     b.onclick = function () { filter = b.dataset.f; document.querySelectorAll('.k-chip').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); rows(); };
