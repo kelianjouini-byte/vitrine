@@ -1,5 +1,5 @@
 /**
- * Numéro de téléphone du commerçant (facultatif) : demandé à l'inscription et dans Réglages,
+ * Numéro de téléphone du commerçant : obligatoire à l'inscription (décision de Kelian, 17 déc. 2026), modifiable dans Réglages,
  * vu seulement par l'équipe Vitrine (tableau de bord privé) pour pouvoir aider le commerçant. Jamais publié ni donné à l'IA.
  */
 
@@ -16,7 +16,7 @@ export function normalizePhone(input: string | null | undefined): string | null 
   return null;
 }
 
-/** Vide = d'accord (facultatif) ; sinon il faut un vrai numéro. */
+/** Vérifie le format seulement (vide = pas d'erreur ici ; l'inscription exige en plus un numéro non vide). */
 export function phoneError(input: string | null | undefined): string {
   if (!(input ?? '').trim()) return '';
   return normalizePhone(input) ? '' : 'Ce numéro ne semble pas complet. Exemple : 06 12 34 56 78.';

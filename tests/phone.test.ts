@@ -10,7 +10,7 @@ test('le numéro est rangé au format français lisible', () => {
   assert.equal(normalizePhone('+32 470 12 34 56'), '+32470123456');
 });
 
-test('un numéro incomplet est refusé, un champ vide est accepté (facultatif)', () => {
+test('un numéro incomplet est refusé ; le format seul ne juge pas un champ vide', () => {
   assert.equal(normalizePhone('06 12 34'), null);
   assert.equal(normalizePhone('appelez-moi'), null);
   assert.equal(phoneError(''), '');

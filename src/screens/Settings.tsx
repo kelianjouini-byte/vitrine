@@ -202,7 +202,7 @@ function IdentityCard() {
   );
 }
 
-/** Numéro du commerçant (facultatif) : vu seulement par l'équipe Vitrine, pour l'aider. */
+/** Numéro du commerçant (obligatoire à l'inscription depuis le 17 déc. 2026) : vu seulement par l'équipe Vitrine, pour l'aider. */
 function PhoneCard() {
   const { business, saveBusiness } = useApp();
   const b = business!;
@@ -231,9 +231,9 @@ function PhoneCard() {
 
   return (
     <Card style={{ gap: 14 }}>
-      <Field label="Votre téléphone (facultatif)" value={phone} onChangeText={(v) => { setPhone(v); setStatus(null); }} placeholder="Ex. : 06 12 34 56 78" keyboardType="phone-pad" autoComplete="tel" error={phone.trim().length >= 10 ? error : ''} hint="Seule l'équipe Vitrine le voit, pour vous aider si besoin. Jamais publié." />
+      <Field label="Votre téléphone" value={phone} onChangeText={(v) => { setPhone(v); setStatus(null); }} placeholder="Ex. : 06 12 34 56 78" keyboardType="phone-pad" autoComplete="tel" error={phone.trim().length >= 10 ? error : ''} hint="Seule l'équipe Vitrine le voit, pour vous aider si besoin. Jamais publié." />
       {status && <Notice tone={status.ok ? 'green' : 'red'} title={status.text} />}
-      <Button title="Enregistrer" loading={saving} disabled={!changed || Boolean(error)} onPress={submit} />
+      <Button title="Enregistrer" loading={saving} disabled={!changed || Boolean(error) || !phone.trim()} onPress={submit} />
     </Card>
   );
 }

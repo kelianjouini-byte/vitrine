@@ -39,7 +39,7 @@ export interface Business {
   strengths?: string;
   /** Personnes qui travaillent dans la boutique, patron compris (pour adapter l'offre). */
   employeeCount?: EmployeeCount;
-  /** Téléphone du commerçant (facultatif), vu seulement par l'équipe Vitrine pour l'aider. Jamais publié ni donné à l'IA. */
+  /** Téléphone du commerçant (obligatoire à l'inscription ; absent pour les comptes plus anciens), vu seulement par l'équipe Vitrine pour l'aider. Jamais publié ni donné à l'IA. */
   phone?: string;
   /** Jours de fermeture (0 = lundi ... 6 = dimanche) : le planning y met « Repos ». */
   closedDays?: number[];
