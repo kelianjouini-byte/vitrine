@@ -72,3 +72,14 @@ test("boutiques en plus : leur prix est annoncé", () => {
   const m = trialEmail('ended', { ...data, extraShops: 2 }, at('2026-11-17T09:00:00Z'));
   assert.match(m.text, /2 boutiques en plus : 19 € par mois avec Mensuel, 15 € avec les autres offres/);
 });
+
+test("Vitrine Équipe : proposée seulement aux grandes équipes, avec son propre bouton ; 150 textes annoncés à tous", () => {
+  const withTeam = [...offers, { id: 'team' as const, priceCents: 6900, extraShopCents: 1900, payUrl: 'https://vitrineappli.fr/payer/?l=t' }];
+  const small = trialEmail('reminder', { ...data, offers: withTeam }, at('2026-11-14T09:00:00Z'));
+  assert.doesNotMatch(small.text, /Vitrine Équipe/);
+  assert.match(small.text, /150 textes écrits par l'IA chaque mois/);
+  const big = trialEmail('reminder', { ...data, offers: withTeam, bigTeam: true }, at('2026-11-14T09:00:00Z'));
+  assert.match(big.text, /Une grande équipe \? Vitrine Équipe : 69 € par mois/);
+  assert.match(big.text, /600 textes/);
+  assert.match(big.html, /href="https:\/\/vitrineappli\.fr\/payer\/\?l=t"/);
+});

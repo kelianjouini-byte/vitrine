@@ -9,6 +9,8 @@ import { aiSafetyCap, requireMerchant, rateLimit } from '../_shared/db.ts';
 import { generate, PROMPT_VERSION, containsInventedCommercialInfo, writeOverlay } from '../_shared/openai.ts';
 import { readImagePaths } from '../_shared/photos.ts';
 import { findAdWords, toTone } from '../_shared/prompts.ts';
+import { aiTextsFor } from '../_shared/aiQuotaServer.ts';
+import { aiTexts as textsAfter, isOverLimit, limitMessage } from '../_shared/aiQuota.ts';
 
 /** Nombre de photos envoyées à l'IA (les suivantes sont publiées mais pas analysées). */
 const AI_MAX_IMAGES = 3;
@@ -54,6 +56,12 @@ Deno.serve(handler(async (req) => {
       await db.from('ai_generations').insert({ business_id: business.id, prompt_version: 'overlay-v1', input_data: inputData, error: e instanceof Error ? e.message : 'erreur' });
       throw e;
     }
+  }
+
+  // Textes du mois (150, ou 600 avec Vitrine Équipe) : « Refaire » compte aussi. Au-delà, le commerçant écrit lui-même.
+  const quota = await aiTextsFor(db, business, company);
+  if (isOverLimit(quota.texts)) {
+    throw new HttpError(429, 'monthly_ai_limit', limitMessage(quota.texts, quota.team), { aiTexts: quota.texts, team: quota.team });
   }
 
   // L'IA regarde les 3 premières photos : assez pour comprendre le carrousel, et ça reste rapide et gratuit.
@@ -131,6 +139,8 @@ Deno.serve(handler(async (req) => {
       callToAction: out.call_to_action,
       photoDescription: out.photo_description,
       improvementTip: out.improvement_tip,
+      // Compteur à jour pour l'appli (« Il vous reste 112 textes ce mois-ci »).
+      aiTexts: textsAfter(quota.texts.used + 1, quota.texts.limit),
     });
   } catch (e) {
     await db.from('ai_generations').insert({ business_id: business.id, post_id: postId, prompt_version: PROMPT_VERSION, input_data: inputData, error: e instanceof Error ? e.message : 'erreur' });

@@ -6,7 +6,8 @@ export const cors = {
 };
 
 export class HttpError extends Error {
-  constructor(public status: number, public code: string, message: string) {
+  /** extra : informations en plus renvoyées à l'appli avec l'erreur (ex. le compteur de textes du mois). */
+  constructor(public status: number, public code: string, message: string, public extra?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -22,7 +23,7 @@ export function handler(fn: (req: Request) => Promise<Response>) {
     try {
       return await fn(req);
     } catch (e) {
-      if (e instanceof HttpError) return json({ code: e.code, message: e.message }, e.status);
+      if (e instanceof HttpError) return json({ ...e.extra, code: e.code, message: e.message }, e.status);
       console.error('[vitrine] erreur inattendue', e instanceof Error ? e.message : String(e));
       return json({ code: 'internal', message: 'Un problème est survenu. Réessayez dans un instant.' }, 500);
     }

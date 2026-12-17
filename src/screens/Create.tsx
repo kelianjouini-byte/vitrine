@@ -8,7 +8,7 @@ import { colors, fonts, glassSurface, radius } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { upcomingEvents } from '../lib/events';
 import { isBackendConfigured } from '../lib/config';
-import { ensureSession, exampleCaption, FriendlyError, generatePost, NotConfiguredError, publishPost, publishStory, saveBusinessRemote, submitPost, submitStory, uploadPhoto } from '../lib/api';
+import { AiLimitError, ensureSession, exampleCaption, FriendlyError, generatePost, NotConfiguredError, publishPost, publishStory, saveBusinessRemote, submitPost, submitStory, uploadPhoto } from '../lib/api';
 import { autoCrop, CENTERED, formatRatio, MAX_PHOTOS, renderCrop, takePhotos, type Framing, type PhotoFormat, type PickedPhoto, type RawPhoto } from '../lib/photo';
 import { OverlayEditor, OverlayStage, OverlayStatus, OverlayTools, useOverlayText } from '../components/TextOverlay';
 import { hasOverlay } from '../lib/overlay';
@@ -18,6 +18,8 @@ import { PhotoCarousel } from '../components/PhotoCarousel';
 import { tradeById } from '../lib/trades';
 import type { GeneratedPost, Platform, Post, PostIdea, PublicationResult, Tone } from '../lib/types';
 import { DEFAULT_TONE, toneLabel, TONES } from '../lib/business';
+import { AiTextsLeft, AiLimitNotice } from '../components/AiTexts';
+import type { AiTexts } from '../lib/billing';
 import { DAY_NAMES, dayLabel, parseDayKey, reminderDate, statusAfterPublish, weekday } from '../lib/planning';
 
 type Phase = 'pick' | 'photos' | 'crop' | 'generating' | 'preview' | 'publishing';
@@ -33,7 +35,7 @@ const FORMAT: PhotoFormat = 'portrait';
  * aussi en story, en plein écran, avec un petit texte écrit dessus.
  */
 export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoStory }: { occasionId?: string; initialPhoto?: RawPhoto; idea?: PostIdea; plannedFor?: string; note?: string; alsoStory?: boolean }) {
-  const { business, back, go, upsertPost, connections, saveBusiness, prefs, canPublish, refreshTeam } = useApp();
+  const { business, back, go, upsertPost, connections, saveBusiness, prefs, canPublish, refreshTeam, refreshBilling } = useApp();
   // Post préparé à l'avance depuis le planning : « Vendredi 6 novembre ».
   const plannedLabel = plannedFor ? dayLabel(parseDayKey(plannedFor)) : null;
   const b = business!;
@@ -59,6 +61,9 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
   const [error, setError] = useState<string | null>(null);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
   const [retryNotice, setRetryNotice] = useState<string | null>(null);
+  // Compteur des textes du mois (« Il vous reste 112 textes ») et limite atteinte (le commerçant écrit lui-même).
+  const [aiTexts, setAiTexts] = useState<AiTexts | null>(null);
+  const [limit, setLimit] = useState<AiLimitError | null>(null);
   // Ton de CE post : celui de la boutique au départ, modifiable avec « Changer le ton ».
   const [tone, setTone] = useState<Tone>(b.tone ?? DEFAULT_TONE);
   // Idées du commerçant, en vrac : l'IA les glisse dans le texte avec ses mots.
@@ -245,9 +250,23 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
       const paths = await ensureUploaded();
       const out = await generatePost({ imagePaths: paths, occasion: occasion ?? null, postId: postIdRef.current, tradeHint: tradeById(b.businessType)?.aiHint, idea: idea ?? null, tone: withTone, merchantNote: notes.trim() || undefined });
       setPostId(out.postId);
+      if (out.aiTexts) setAiTexts(out.aiTexts);
+      setLimit(null);
       apply(out);
+      refreshBilling();
     } catch (e) {
-      if (e instanceof NotConfiguredError) {
+      if (e instanceof AiLimitError) {
+        // Plus de textes ce mois-ci : on garde le texte déjà écrit s'il y en a un, sinon le commerçant écrit le sien.
+        setLimit(e);
+        if (e.aiTexts) setAiTexts(e.aiTexts);
+        if (!hadText) {
+          setGen(null);
+          setCaption('');
+          setHashtags(exampleCaption(b, occasion).hashtags.join(' '));
+          setEditing(true);
+        }
+        setPhase('preview');
+      } else if (e instanceof NotConfiguredError) {
         setAiNotice(e.what === 'compte'
           ? "Connectez-vous à votre compte pour que l'IA écrive votre texte. En attendant, voici un texte d'exemple à modifier."
           : "L'IA n'est pas encore branchée : voici un texte d'exemple, qui ne décrit pas votre photo. Modifiez-le avant de publier.");
@@ -526,7 +545,9 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       {header('Votre post est prêt')}
 
-      {aiNotice ? (
+      {limit ? (
+        <AiLimitNotice error={limit} kept={!!gen} onOffers={() => go({ name: 'offers' })} />
+      ) : aiNotice ? (
         <Notice tone="orange" title="Texte d'exemple" text={aiNotice} />
       ) : (
         <View style={{ backgroundColor: colors.greenSoft, borderRadius: radius.sm + 2, padding: 12, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -560,16 +581,17 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
       </View>
 
       {retryNotice && <Notice tone="orange" title="Pas de nouveau texte cette fois" text={retryNotice} />}
+      {!limit && aiTexts && <AiTextsLeft texts={aiTexts} />}
       {gen?.improvementTip ? <Body soft size={15}>Conseil : {gen.improvementTip}</Body> : null}
 
-      {!aiNotice && (
+      {!aiNotice && !limit && (
         <View style={{ gap: 8 }}>
           {notesField}
           <Button title="Réécrire avec mes idées" kind="secondary" icon={<SparkIcon size={18} color={colors.green} />} onPress={() => generate()} disabled={!notes.trim()} />
         </View>
       )}
 
-      {!aiNotice && (
+      {!aiNotice && !limit && (
         <View style={{ gap: 8 }}>
           <Body style={{ fontWeight: '600' }}>Changer le ton</Body>
           <Body soft size={15}>Le texte ne vous plaît pas ? Choisissez un autre ton, l'IA le réécrit. Seulement pour ce post.</Body>
@@ -627,7 +649,7 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
       )}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="Modifier" kind="secondary" icon={<PencilIcon size={18} color={colors.green} />} onPress={() => setEditing(true)} style={{ flex: 1 }} />
-        <Button title="Autre texte" kind="secondary" icon={<RefreshIcon size={18} color={colors.green} />} onPress={() => generate()} style={{ flex: 1 }} />
+        {!limit && <Button title="Autre texte" kind="secondary" icon={<RefreshIcon size={18} color={colors.green} />} onPress={() => generate()} style={{ flex: 1 }} />}
       </View>
       <Button title={slides.length > 1 ? 'Changer les photos' : 'Changer la photo, ou en ajouter'} kind="ghost" onPress={() => { setError(null); setPhase('photos'); }} />
     </ScrollView>

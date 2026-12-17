@@ -11,10 +11,11 @@ import { useApp } from '../lib/store';
 import { isBackendConfigured } from '../lib/config';
 import {
   accountState, AccountNotProtectedError, billingPortalUrl, billingStatus, checkoutUrl, checkReferralCode,
-  FriendlyError, NotConfiguredError, protectAccount, type AccountState,
+  FriendlyError, NotConfiguredError, protectAccount, switchPlan, type AccountState,
 } from '../lib/api';
+import { AiTextsMeter } from '../components/AiTexts';
 import {
-  daysLeft, euros, frenchDate, isLiveStatus, offersFrom, offersToShow, offerTitle, placesLeftText, statusText, TRIAL_DAYS, TRIAL_REPORT_DAYS_BEFORE, yearlySaving, type BillingStatus, type FounderOffer, type Offer, type PlanId,
+  chooseLabel, daysLeft, euros, frenchDate, isBigTeam, isLiveStatus, offersFrom, offersToShow, offerTitle, placesLeftText, statusText, teamOffer, TRIAL_DAYS, TRIAL_REPORT_DAYS_BEFORE, yearlySaving, type BillingStatus, type FounderOffer, type Offer, type PlanId,
 } from '../lib/billing';
 import { loadPendingCode, normalizeCode, REFEREE_DISCOUNT_CENTS, REFEREE_DISCOUNT_MONTHS } from '../lib/referral';
 
@@ -44,7 +45,7 @@ async function openStripe(url: string, onBack: () => void) {
  * blocked : l'essai est terminé sans abonnement. Cet écran est alors le seul de l'appli (avec « Supprimer mon compte »).
  */
 export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocked?: boolean }) {
-  const { back, refreshBilling } = useApp();
+  const { back, refreshBilling, business } = useApp();
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [account, setAccount] = useState<AccountState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -143,8 +144,26 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
   const trialEnd = status?.trialEndsAt ?? null;
   const trialDays = trialEnd ? daysLeft(trialEnd) : null;
   const founder = status?.founder ?? null;
+  const team = teamOffer(offers);
+  // Vitrine Équipe se choisit comme les autres offres, présentée à part (« Une grande équipe ? »).
   const shown = offersToShow(offers, founder);
-  const chosen = shown.find((o) => o.id === choice) ?? shown[0];
+  const chosen = [...shown, ...(team ? [team] : [])].find((o) => o.id === choice) ?? shown[0];
+  const bigTeam = isBigTeam(business?.employeeCount);
+
+  /** Passer à Vitrine Équipe (ou en revenir) : même carte, Stripe ajuste au prorata. */
+  async function changePlan(plan: PlanId) {
+    setBusy(true);
+    setError(null);
+    try {
+      await switchPlan(plan);
+      await refresh();
+      refreshBilling();
+    } catch (e) {
+      setError(e instanceof FriendlyError ? e.message : 'Le changement n\'a pas pu se faire. Réessayez dans un instant.');
+    } finally {
+      setBusy(false);
+    }
+  }
   const monthlyCents = offers.find((o) => o.id === 'monthly')?.priceCents ?? 3900;
 
   return (
@@ -191,6 +210,8 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
             <Body soft size={15}>Engagement d'un an jusqu'au {frenchDate(sub.commitmentEndsAt)}. Ensuite, l'abonnement continue au même prix, mois par mois.</Body>
           )}
           {status?.shops && status.shops.length > 1 && <ShopLines billing={status} offers={offers} plan={sub.plan} />}
+          <AiTextsMeter texts={status?.aiTexts} />
+          {team && <SwitchTeam current={sub.plan} team={team} offers={offers} busy={busy} onSwitch={changePlan} />}
           <Button title="Gérer mon paiement" kind="secondary" loading={busy} onPress={() => run(() => billingPortalUrl(returnUrl()))} />
           <Body soft size={15}>Changer de carte bancaire, voir vos factures{sub.plan === 'monthly' ? ' ou arrêter votre abonnement' : ''}.</Body>
           {error && <Notice tone="red" title={error} />}
@@ -209,6 +230,8 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
             </Card>
           )}
 
+          <AiTextsMeter texts={status?.aiTexts} />
+
           <Label>Choisissez votre offre</Label>
           {shown.map((o) => (
             <OfferCard
@@ -216,7 +239,13 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
               founder={o.id === 'founder' ? founder : null} normalCents={monthlyCents} onPress={() => setChoice(o.id)}
             />
           ))}
-          <Body soft size={15}>Tout est compris dans les deux offres : les textes écrits par l'IA, la publication sur Instagram et Facebook, les fêtes de votre métier, le planning et le bilan du mois.</Body>
+          <Body soft size={15}>Tout est compris : employés illimités, les textes écrits par l'IA, la publication sur Instagram et Facebook, les fêtes de votre métier, le planning et le bilan du mois.</Body>
+          {team && (
+            <>
+              <Label>Une grande équipe ?</Label>
+              <OfferCard key={team.id} offer={team} selected={chosen.id === team.id} saving={0} normalCents={monthlyCents} advised={bigTeam} onPress={() => setChoice(team.id)} />
+            </>
+          )}
 
           {notReady ? (
             <Notice tone="orange" title="Le paiement en ligne arrive bientôt" text="Vous pouvez continuer à utiliser Vitrine en attendant. Vous pourrez choisir votre offre ici." />
@@ -261,7 +290,7 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
                   <Button title="Vérifier le code" kind="secondary" loading={checking} onPress={() => { verifyCode().catch(() => {}); }} />
                 ) : null}
               </Card>
-              <Button title={chosen.id === 'founder' ? "Choisir l'offre fondateur" : `Choisir l'offre ${chosen.name}`} loading={busy} onPress={() => run(async () => checkoutUrl(choice, returnUrl(), await verifyCode()))} />
+              <Button title={chooseLabel(chosen)} loading={busy} onPress={() => run(async () => checkoutUrl(choice, returnUrl(), await verifyCode()))} />
               <SecurePayment />
               {trialEnd && trialDays ? <Body soft size={15} center>Vous ne payez rien avant le {frenchDate(trialEnd)}.</Body> : null}
               {error && <Notice tone="red" title={error} />}
@@ -277,8 +306,8 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
   );
 }
 
-function OfferCard({ offer, selected, saving, founder, normalCents, onPress }: {
-  offer: Offer; selected: boolean; saving: number; founder?: FounderOffer | null; normalCents: number; onPress: () => void;
+function OfferCard({ offer, selected, saving, founder, normalCents, advised, onPress }: {
+  offer: Offer; selected: boolean; saving: number; founder?: FounderOffer | null; normalCents: number; advised?: boolean; onPress: () => void;
 }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }}>
@@ -293,10 +322,11 @@ function OfferCard({ offer, selected, saving, founder, normalCents, onPress }: {
           <Body style={{ fontWeight: '700', flex: 1 }} size={20}>{offerTitle(offer)}</Body>
         </View>
         {/* Badge sous le titre (plus à côté) : il ne déborde plus de la carte sur un petit téléphone. */}
-        {(saving > 0 || founder) && (
+        {(saving > 0 || founder || advised) && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 34 }}>
             {saving > 0 && <Badge tone="orange" text={`${euros(saving)} d'économie par an`} />}
             {founder && <Badge tone="orange" text={placesLeftText(founder.left)} />}
+            {advised && <Badge tone="green" text="Conseillé pour votre équipe" />}
           </View>
         )}
         <Text style={{ fontFamily: fonts.title, fontSize: 32, fontWeight: '600', color: colors.text }}>
@@ -310,10 +340,56 @@ function OfferCard({ offer, selected, saving, founder, normalCents, onPress }: {
             ? 'Sans engagement. Ce prix reste le vôtre tant que vous restez abonné.'
             : offer.commitmentMonths ? `Engagement ${offer.commitmentMonths === 12 ? "d'un an" : `de ${offer.commitmentMonths} mois`}, payé chaque mois.` : 'Sans engagement. Vous arrêtez quand vous voulez.'}
         </Body>
+        {offer.id === 'team' && <Body soft size={15}>Pour une grande boutique avec beaucoup d'employés : supérette, grande surface, franchise.</Body>}
+        <Body size={15} style={{ fontWeight: '600' }}>{aiTextsLine(offer.aiTexts)}</Body>
         {founder && <PlacesBar founder={founder} />}
         {offer.extraShopCents > 0 && <Body soft size={15}>Plusieurs boutiques : {euros(offer.extraShopCents)} par mois pour chaque boutique en plus.</Body>}
       </Card>
     </Pressable>
+  );
+}
+
+/** « Employés illimités. 150 textes écrits par l'IA chaque mois (environ 5 par jour). » */
+function aiTextsLine(n: number): string {
+  return `Employés illimités. ${n} textes écrits par l'IA chaque mois (environ ${Math.round(n / 30)} par jour).`;
+}
+
+/**
+ * Abonnement en cours : passer à Vitrine Équipe (plus de textes), ou en revenir au Mensuel.
+ * Deux temps : le commerçant lit ce qui change, puis confirme.
+ */
+function SwitchTeam({ current, team, offers, busy, onSwitch }: {
+  current: string; team: Offer; offers: Offer[]; busy: boolean; onSwitch: (plan: PlanId) => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const monthly = offers.find((o) => o.id === 'monthly');
+  const now = offers.find((o) => o.id === current);
+  if (current === 'team') {
+    if (!monthly) return null;
+    return confirm ? (
+      <View style={{ gap: 8 }}>
+        <Body size={15}>Revenir au Mensuel : {euros(monthly.priceCents)} par mois, {monthly.aiTexts} textes écrits par l'IA chaque mois. Le changement est immédiat, Stripe ajuste au prorata.</Body>
+        <Button title="Oui, revenir au Mensuel" kind="secondary" loading={busy} onPress={() => onSwitch('monthly')} />
+        <Button title="Non, garder Vitrine Équipe" kind="ghost" onPress={() => setConfirm(false)} />
+      </View>
+    ) : <Button title="Revenir à l'offre Mensuel" kind="ghost" onPress={() => setConfirm(true)} />;
+  }
+  return (
+    <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: 'rgba(36,51,43,0.1)', paddingTop: 12 }}>
+      <Body style={{ fontWeight: '700' }}>Besoin de plus de textes ?</Body>
+      <Body soft size={15}>{team.name} : {euros(team.priceCents)} par mois, sans engagement. {aiTextsLine(team.aiTexts)}</Body>
+      {confirm ? (
+        <>
+          <Body size={15}>
+            Votre abonnement passe à {euros(team.priceCents)} par mois{now ? ` au lieu de ${euros(now.priceCents)}` : ''}, tout de suite, avec la même carte. Stripe ajuste au prorata.
+            {current === 'founder' ? " Attention : vous quittez l'offre fondateur et ne pourrez pas la reprendre." : ''}
+            {current === 'annual' ? " Votre engagement d'un an s'arrête : Vitrine Équipe est sans engagement." : ''}
+          </Body>
+          <Button title={`Oui, passer à ${team.name}`} loading={busy} onPress={() => onSwitch('team')} />
+          <Button title="Non, garder mon offre" kind="ghost" onPress={() => setConfirm(false)} />
+        </>
+      ) : <Button title={`Passer à ${team.name}`} kind="secondary" onPress={() => setConfirm(true)} />}
+    </View>
   );
 }
 

@@ -13,7 +13,7 @@ import { tradeLabel } from './business';
 import { looksLikeLoginCode, normalizeLoginCode } from './team';
 import type { CommercialEvent } from './events';
 import type { RemotePost } from './sync';
-import type { BillingStatus, PlanId } from './billing';
+import type { AiTexts, BillingStatus, PlanId } from './billing';
 import type { ReferralInfo } from './referral';
 import type { MySentPost, PendingPost, PointsSummary, TeamContext, TeamList } from './team';
 import { parseShopResults, shopSearchUrl, type ShopMatch } from './shopLookup';
@@ -31,6 +31,16 @@ export class AccountNotProtectedError extends FriendlyError {}
 
 /** L'essai gratuit est terminé et il n'y a pas d'abonnement. */
 export class TrialOverError extends FriendlyError {}
+
+/**
+ * Les textes écrits par l'IA de ce mois sont tous utilisés (150, ou 600 avec Vitrine Équipe).
+ * Le commerçant peut toujours écrire son texte lui-même et publier. team : il a déjà Vitrine Équipe.
+ */
+export class AiLimitError extends FriendlyError {
+  constructor(message: string, public aiTexts: AiTexts | null, public team: boolean) {
+    super(message);
+  }
+}
 
 function requireBackend() {
   if (!supabase) throw new NotConfiguredError('serveur');
@@ -52,7 +62,7 @@ async function callFunction<T>(name: string, body: Record<string, unknown>): Pro
   const { data, error } = await sb.functions.invoke(name, { body, headers: currentShopId ? { 'x-vitrine-shop': currentShopId } : undefined });
   if (error) {
     // Le serveur renvoie { code, message } — on essaie de le lire.
-    let payload: { code?: string; message?: string } | undefined;
+    let payload: { code?: string; message?: string; aiTexts?: AiTexts; team?: boolean } | undefined;
     try {
       payload = await (error as { context?: Response }).context?.json();
     } catch {
@@ -61,6 +71,7 @@ async function callFunction<T>(name: string, body: Record<string, unknown>): Pro
     if (payload?.code === 'openai_not_configured') throw new NotConfiguredError('ia');
     if (payload?.code === 'meta_not_configured') throw new NotConfiguredError('meta');
     if (payload?.code === 'stripe_not_configured') throw new NotConfiguredError('paiement');
+    if (payload?.code === 'monthly_ai_limit') throw new AiLimitError(payload.message ?? "Vos textes écrits par l'IA de ce mois sont utilisés. Écrivez le texte vous-même.", payload.aiTexts ?? null, Boolean(payload.team));
     if (payload?.code === 'trial_over') throw new TrialOverError(payload.message ?? 'Votre essai gratuit est terminé.');
     if (payload?.code === 'account_not_protected') throw new AccountNotProtectedError(payload.message ?? '');
     if (payload?.code === 'needs_approval') throw new NeedsApprovalError(payload.message ?? 'Ce post doit être validé par un patron.');
@@ -210,7 +221,7 @@ async function teamLogin(email: string, code: string): Promise<boolean> {
   const sb = requireBackend();
   const { data, error } = await sb.functions.invoke('team', { body: { action: 'login', email: email.trim(), code } });
   if (error) {
-    let payload: { code?: string; message?: string } | undefined;
+    let payload: { code?: string; message?: string; aiTexts?: AiTexts; team?: boolean } | undefined;
     try { payload = await (error as { context?: Response }).context?.json(); } catch { /* corps illisible */ }
     if (payload?.code === 'locked') throw new FriendlyError(payload.message ?? 'Trop d\'essais. Réessayez dans 15 minutes.');
     return false;
@@ -383,7 +394,7 @@ export interface GenerateInput {
   format?: 'reel';
 }
 
-export async function generatePost(input: GenerateInput): Promise<GeneratedPost & { postId: string }> {
+export async function generatePost(input: GenerateInput): Promise<GeneratedPost & { postId: string; aiTexts?: AiTexts }> {
   return callFunction('generate-post', {
     // image_path : pour un serveur pas encore mis à jour (une seule photo).
     image_path: input.imagePaths[0],
@@ -732,6 +743,11 @@ export async function billingStatus(): Promise<BillingStatus> {
 export async function checkoutUrl(plan: PlanId, returnUrl: string, referralCode?: string): Promise<string> {
   const { url } = await callFunction<{ url: string }>('billing', { action: 'checkout', plan, returnUrl, referralCode });
   return url;
+}
+
+/** Changer d'offre en cours d'abonnement (passer à Vitrine Équipe, ou revenir au Mensuel). Même carte, prorata calculé par Stripe. */
+export async function switchPlan(plan: PlanId): Promise<void> {
+  await callFunction('billing', { action: 'switch', plan });
 }
 
 /** Lien vers l'espace Stripe du commerçant : carte bancaire, factures, résiliation. */
