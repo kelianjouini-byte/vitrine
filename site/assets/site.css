@@ -590,3 +590,90 @@ footer .brand svg{color:#fff}
 /* 6 onglets dans le menu : sur un écran d'ordinateur moyen, le bouton prend sa version courte pour rester sur une ligne. */
 .nav .btn.nav-cta{white-space:nowrap}
 @media (max-width:1440px){.nav-cta .long{display:none}.nav-cta .short{display:inline}.nav-links{gap:18px}}
+
+/* ================= Effets 3D (site-3d.js) ================= */
+/* Apparition en 3D : la carte se redresse en montant */
+.rv{transform:perspective(1100px) translate3d(0,46px,0) rotateX(14deg) scale(.96);transform-origin:50% 0}
+.rv.in{transform:none}
+/* Cartes qui penchent vers la souris (ou au défilement sur téléphone) */
+.tilt{position:relative}
+.fx-mouse .tilt.hot{will-change:transform}
+.tilt.tilt-on{transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(var(--tz,0px));transition:opacity .8s ease, box-shadow .35s ease, border-color .3s ease, background .3s ease}
+.tilt .glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:4;opacity:var(--go,0);
+  background:radial-gradient(520px circle at var(--gx,50%) var(--gy,50%), rgba(255,255,255,.34), rgba(255,255,255,.08) 35%, rgba(255,255,255,0) 60%)}
+.bg-dark .tilt .glare,.final .glare,.video-frame .glare{background:radial-gradient(520px circle at var(--gx,50%) var(--gy,50%), rgba(255,255,255,.22), rgba(255,255,255,0) 55%)}
+.founder-offer .glare{background:radial-gradient(520px circle at var(--gx,50%) var(--gy,50%), rgba(255,255,255,.6), rgba(255,236,206,0) 60%)}
+.fx-mouse .tilt.hot{box-shadow:calc(var(--px,0) * -16px) calc(var(--py,0) * -12px + 34px) 70px -22px rgba(23,74,54,.38), inset 0 0 0 1px rgba(255,255,255,.6);z-index:2}
+.bg-dark .tilt.hot{box-shadow:0 30px 60px -20px rgba(0,0,0,.45)}
+/* Ce qui flotte au-dessus de la carte */
+.tilt-on .dz{translate:calc(var(--px,0) * var(--d,8) * 1px) calc(var(--py,0) * var(--d,8) * 1px)}
+.fx-touch .tilt-on .dz{translate:0 calc(var(--py,0) * var(--d,8) * -.6px)}
+/* Images qui glissent dans leur cadre */
+.pimg{overflow:hidden}
+.pimg > img{scale:1.12;translate:calc(var(--px,0) * -12px) calc(var(--py,0) * -10px + var(--sp,0) * -26px);transition:none}
+.tilt-on .art.dz{translate:calc(var(--px,0) * 6px) calc(var(--py,0) * 6px)}
+/* L'animation du haut suit la souris */
+.stage-box{transform-style:preserve-3d;will-change:transform}
+.fx-mouse .stage .chip{transition:opacity .55s cubic-bezier(.2,1.3,.4,1), transform .55s cubic-bezier(.2,1.3,.4,1), translate .5s ease-out}
+/* Boutons aimantés */
+.btn.magnet{transition:transform .2s ease, box-shadow .2s ease, background .2s ease, translate .35s cubic-bezier(.2,.8,.2,1)}
+/* Lueur qui suit le curseur */
+.cursor-glow{position:fixed;left:0;top:0;width:600px;height:600px;border-radius:50%;pointer-events:none;z-index:-1;
+  background:radial-gradient(closest-side, rgba(47,118,88,.13), rgba(242,182,109,.06) 55%, transparent);will-change:transform}
+/* Barre de lecture */
+.sprog{position:fixed;left:0;top:0;right:0;height:3px;z-index:200;transform-origin:0 50%;transform:scaleX(0);pointer-events:none;
+  background:linear-gradient(90deg,var(--g),#5FA582 60%,var(--orange))}
+/* Le prix qui « tombe » à la fin du compte */
+.amount b{display:inline-block;font-variant-numeric:tabular-nums}
+.amount b.pop{animation:pricepop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pricepop{40%{transform:scale(1.12) translateY(-3px)}}
+/* Halo qui tourne autour des offres mises en avant */
+@property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+.price.best::before,.founder-offer::before{content:"";position:absolute;inset:-2px;border-radius:inherit;padding:2px;pointer-events:none;z-index:3;
+  background:conic-gradient(from var(--ang), transparent 0deg, rgba(242,182,109,.95) 60deg, transparent 120deg, transparent 180deg, rgba(95,165,130,.9) 240deg, transparent 300deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation:spinang 7s linear infinite}
+.founder-offer{position:relative}
+@keyframes spinang{to{--ang:360deg}}
+@media (prefers-reduced-motion:reduce){
+  .rv{transform:none}
+  .price.best::before,.founder-offer::before{display:none}
+}
+
+/* ================= Exemples : carrousel en 3D ================= */
+.examples{overflow:hidden}
+.ring{position:relative;margin:0 auto;max-width:1100px}
+/* sans 3D (ou « moins d'animations ») : une simple rangée qu'on fait défiler */
+.ring-in{display:flex;gap:18px;overflow-x:auto;padding:10px 4px 24px;scroll-snap-type:x mandatory}
+.rpost{flex:none;width:260px;scroll-snap-align:center;background:#fff;border-radius:22px;padding:12px;box-shadow:0 2px 6px rgba(23,74,54,.06),0 26px 50px -18px rgba(23,74,54,.32);border:1px solid rgba(47,118,88,.10);font-size:14px;line-height:1.45;user-select:none;-webkit-user-select:none}
+.rp-head{display:flex;align-items:center;gap:9px;padding:2px 2px 10px}
+.rp-ava{width:32px;height:32px;border-radius:50%;background:linear-gradient(160deg,#358563,var(--g-dark));color:#fff;display:grid;place-items:center;font:600 15px var(--serif);box-shadow:0 0 0 2px #fff,0 0 0 4px var(--orange)}
+.rp-name{display:grid;line-height:1.15}.rp-name b{font-size:13.5px}.rp-name small{font-size:11.5px;color:var(--ink-2)}
+.rp-fmt{margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--g-dark);background:var(--g-light);padding:4px 9px;border-radius:999px}
+.rp-img{border-radius:14px;overflow:hidden;aspect-ratio:1;background:#BDEBDB}
+.rp-img img{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.rp-act{display:flex;gap:12px;padding:10px 2px 4px;color:var(--ink)}.rp-act svg{width:20px;height:20px}
+.rp-act svg:first-child{color:var(--red);fill:var(--red)}
+.rp-cap{font-size:13.5px;color:var(--ink);padding:0 2px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rp-tags{font-size:12.5px;font-weight:600;color:var(--g);padding:4px 2px 2px}
+.ring-ctrl{display:none;align-items:center;justify-content:center;gap:18px;margin-top:6px}
+.ring-btn{width:52px;height:52px;border-radius:50%;border:1px solid rgba(47,118,88,.22);background:rgba(255,255,255,.8);color:var(--g-dark);display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow);transition:transform .2s, background .2s}
+.ring-btn:hover{transform:translateY(-2px);background:#fff}
+.ring-btn svg{width:22px;height:22px}
+#ringPrev svg{transform:scaleX(-1)}
+.ring-hint{font-size:15px;color:var(--ink-2);font-weight:500}
+.ring-note{font-size:13.5px;color:var(--ink-2);margin-top:10px}
+/* avec 3D : les publications tournent en cercle */
+.ring.on{height:600px;perspective:1500px;perspective-origin:50% 40%;cursor:grab;touch-action:pan-y}
+.ring.on.grab{cursor:grabbing}
+.ring.on .ring-in{display:block;overflow:visible;padding:0;position:absolute;left:50%;top:20px;width:0;height:0;transform-style:preserve-3d}
+.ring.on .rpost{position:absolute;left:-130px;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform,opacity}
+.ring.on ~ .ring-ctrl{display:flex}
+.ring-floor{position:absolute;left:50%;bottom:28px;width:720px;height:90px;margin-left:-360px;border-radius:50%;background:radial-gradient(closest-side,rgba(23,74,54,.20),transparent);pointer-events:none}
+@media (max-width:700px){
+  .ring.on{height:540px;perspective:1100px}
+  .rpost{width:230px}
+  .ring.on .rpost{left:-115px}
+  .ring-floor{width:420px;margin-left:-210px}
+  .ring-hint{font-size:14px}
+}
