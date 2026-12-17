@@ -211,7 +211,7 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
           )}
           {status?.shops && status.shops.length > 1 && <ShopLines billing={status} offers={offers} plan={sub.plan} />}
           <AiTextsMeter texts={status?.aiTexts} />
-          {team && <SwitchTeam current={sub.plan} team={team} offers={offers} busy={busy} onSwitch={changePlan} />}
+          {team && <SwitchTeam key={sub.plan} current={sub.plan} team={team} offers={offers} busy={busy} onSwitch={changePlan} />}
           <Button title="Gérer mon paiement" kind="secondary" loading={busy} onPress={() => run(() => billingPortalUrl(returnUrl()))} />
           <Body soft size={15}>Changer de carte bancaire, voir vos factures{sub.plan === 'monthly' ? ' ou arrêter votre abonnement' : ''}.</Body>
           {error && <Notice tone="red" title={error} />}
@@ -239,7 +239,7 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
               founder={o.id === 'founder' ? founder : null} normalCents={monthlyCents} onPress={() => setChoice(o.id)}
             />
           ))}
-          <Body soft size={15}>Tout est compris : employés illimités, les textes écrits par l'IA, la publication sur Instagram et Facebook, les fêtes de votre métier, le planning et le bilan du mois.</Body>
+          <Body soft size={15}>Tout est compris : les textes écrits par l'IA, la publication sur Instagram et Facebook, les fêtes de votre métier, le planning et le bilan du mois.</Body>
           {team && (
             <>
               <Label>Une grande équipe ?</Label>
@@ -343,7 +343,7 @@ function OfferCard({ offer, selected, saving, founder, normalCents, advised, onP
         {offer.id === 'team' && <Body soft size={15}>Pour une grande boutique avec beaucoup d'employés : supérette, grande surface, franchise.</Body>}
         <Body size={15} style={{ fontWeight: '600' }}>{aiTextsLine(offer.aiTexts)}</Body>
         {founder && <PlacesBar founder={founder} />}
-        {offer.extraShopCents > 0 && <Body soft size={15}>Plusieurs boutiques : {euros(offer.extraShopCents)} par mois pour chaque boutique en plus.</Body>}
+        {offer.extraShopCents > 0 && offer.id !== 'team' && <Body soft size={15}>Plusieurs boutiques : {euros(offer.extraShopCents)} par mois pour chaque boutique en plus.</Body>}
       </Card>
     </Pressable>
   );

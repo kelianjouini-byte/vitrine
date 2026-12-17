@@ -58,7 +58,7 @@ export function AiLimitNotice({ error, kept, onOffers }: { error: AiLimitError; 
       <Body style={{ fontWeight: '700' }} size={18}>Vos textes du mois sont utilisés</Body>
       <Body size={15}>{error.message}</Body>
       <Body size={15} style={{ fontWeight: '600' }}>
-        {kept ? 'Votre texte est toujours là : vous pouvez le modifier et le publier.' : 'Écrivez votre texte dans le cadre ci-dessous, puis publiez.'}
+        {kept ? 'Votre texte est toujours là : vous pouvez le modifier et le publier.' : 'Écrivez votre texte ci-dessous, puis publiez.'}
       </Body>
       {!error.team && (isPatron
         ? <Button title="Découvrir Vitrine Équipe" kind="secondary" onPress={onOffers} />

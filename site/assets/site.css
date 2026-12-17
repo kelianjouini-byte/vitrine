@@ -582,3 +582,11 @@ footer .brand svg{color:#fff}
 .tb-note{font-size:12.5px;color:var(--ink-2);text-align:right}
 .prices.one{grid-template-columns:minmax(0,480px);justify-content:center}
 @media (max-width:860px){.team-board{margin:0 auto}}
+.team-cta{display:flex;align-items:center;gap:22px;max-width:880px;margin:22px auto 0;padding:24px 28px;text-decoration:none;color:inherit;border:1.5px solid rgba(47,118,88,.35)}
+.team-cta .tc-main{flex:1;display:grid;gap:4px}
+.team-cta .tc-main b{font:600 22px var(--serif)}
+.team-cta .tc-main > span:not(.eyebrow){color:var(--ink-2);font-size:16.5px}
+@media (max-width:760px){.team-cta{flex-direction:column;align-items:flex-start}}
+/* 6 onglets dans le menu : sur un écran d'ordinateur moyen, le bouton prend sa version courte pour rester sur une ligne. */
+.nav .btn.nav-cta{white-space:nowrap}
+@media (max-width:1440px){.nav-cta .long{display:none}.nav-cta .short{display:inline}.nav-links{gap:18px}}
