@@ -135,6 +135,7 @@
   const reset = () => {
     timers.forEach(clearTimeout); timers = [];
     stage.className = 'stage ready';
+    if (typeof pubBtn !== 'undefined') pubBtn.tabIndex = -1;
     card.className = 'photo-card idle';
     card.style.transition = 'none'; card.style.opacity = 1; card.style.transform = homeT;
     startRotation();
@@ -163,14 +164,23 @@
     at(3100, () => add('l3'));
     at(3600, () => add('l4'));
     at(4100, () => add('tags-on'));
-    at(5000, () => add('press'));
-    at(5300, () => { stage.classList.remove('press'); add('done'); });
-    at(5900, () => { add('social'); count(D.likes, D.views, 2600); burst(); });
-    at(7200, () => { add('social2'); burst(); });
-    at(8600, () => { add('ended'); busy = false; });
-    at(13500, () => { if (stage.classList.contains('ended') && !busy) { cur = (cur + 1) % SHOPS.length; applyShop(cur); reset(); } });
+    // à la personne d'appuyer : le bouton brille et attend son clic
+    at(4700, () => { add('await-pub'); pubBtn.tabIndex = 0; if (params.has('auto')) at(1200, publishNow); });
   };
-  replay.addEventListener('click', () => { if (!busy) { timers.forEach(clearTimeout); cur = (cur + 1) % SHOPS.length; applyShop(cur); reset(); } });
+  const pubBtn = stage.querySelector('.publish');
+  const publishNow = () => {
+    if (!stage.classList.contains('await-pub')) return;
+    const D = SHOPS[cur];
+    stage.classList.remove('await-pub'); pubBtn.tabIndex = -1;
+    add('press');
+    at(300, () => { stage.classList.remove('press'); add('done'); });
+    at(900, () => { add('social'); count(D.likes, D.views, 2600); burst(); });
+    at(2200, () => { add('social2'); burst(); });
+    at(3600, () => { add('ended'); busy = false; });
+    at(8500, () => { if (stage.classList.contains('ended') && !busy) { cur = (cur + 1) % SHOPS.length; applyShop(cur); reset(); } });
+  };
+  pubBtn.addEventListener('click', publishNow);
+  replay.addEventListener('click', () => { if (!busy || stage.classList.contains('await-pub')) { timers.forEach(clearTimeout); cur = (cur + 1) % SHOPS.length; applyShop(cur); reset(); } });
 
   // glisser-déposer (souris et doigt)
   let drag = null;
