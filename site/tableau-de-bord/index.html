@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<!--@include head-->
+<title>Tableau de bord — Vitrine</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<style>
+  [hidden]{display:none!important}
+  body{font-size:16px}
+  .db{max-width:1240px;margin:0 auto;padding:28px 20px 80px}
+  .db-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:26px}
+  .db-top .brand{display:inline-flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:600;font-size:24px;text-decoration:none;color:var(--g-deep)}
+  .db-top .brand svg{width:34px;height:34px}
+  .db-top .who{display:flex;align-items:center;gap:12px;color:var(--ink-2);font-size:15px}
+  .glass{background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:var(--shadow);border-radius:var(--r)}
+  .btn-s{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.8);color:var(--ink);border-radius:999px;padding:9px 16px;font:600 15px var(--sans);cursor:pointer}
+  .btn-s:hover{background:#fff}
+  .btn-p{appearance:none;border:0;background:var(--g);color:#fff;border-radius:14px;padding:15px 20px;font:600 18px var(--sans);cursor:pointer;width:100%}
+  .btn-p:hover{background:var(--g-dark)}
+  .btn-p:disabled{opacity:.6;cursor:wait}
+  h1{font-size:34px;color:var(--g-deep)}
+  .sub{color:var(--ink-2);margin-top:6px}
+
+  /* Connexion */
+  .login{max-width:440px;margin:8vh auto 0;padding:34px 28px}
+  .login h1{font-size:30px;margin-bottom:8px}
+  .login label{display:block;font-weight:600;margin:18px 0 6px}
+  .login input{width:100%;font:17px var(--sans);padding:14px 14px;border-radius:12px;border:1px solid rgba(36,51,43,.18);background:#fff;color:var(--ink)}
+  .login input:focus{outline:3px solid var(--g-light);border-color:var(--g)}
+  .login .btn-p{margin-top:22px}
+  .msg{margin-top:14px;padding:12px 14px;border-radius:12px;background:#FBEAE8;color:#8E3A32;font-weight:500}
+  .note{margin-top:16px;color:var(--ink-2);font-size:14px}
+
+  /* Chiffres du haut */
+  .k-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:24px 0}
+  .k-kpi{padding:20px 20px 18px}
+  .k-kpi .k-lab{color:var(--ink-2);font-size:14px;font-weight:600}
+  .k-kpi .k-val{font-family:var(--serif);font-size:40px;font-weight:600;color:var(--g-deep);line-height:1.1;margin-top:6px;font-variant-numeric:tabular-nums}
+  .k-kpi .k-val small{font-size:20px;color:var(--ink-2)}
+  .k-kpi .k-more{color:var(--ink-2);font-size:14px;margin-top:6px}
+  .k-bar{height:8px;border-radius:8px;background:var(--g-light);margin-top:10px;overflow:hidden}
+  .k-bar i{display:block;height:100%;border-radius:8px;background:var(--orange)}
+
+  /* Alertes */
+  .k-block{padding:22px 22px 16px;margin-bottom:18px}
+  .k-block h2{font-size:24px;color:var(--g-deep);margin-bottom:12px}
+  .k-alert{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+  .k-alert:first-of-type{border-top:0}
+  .k-alert .k-tag{flex:0 0 auto}
+  .k-alert b{font-weight:600}
+  .k-alert .k-txt{color:var(--ink-2)}
+  .k-empty{color:var(--ink-2);padding:6px 0 10px}
+
+  /* Étiquettes (texte + couleur, jamais la couleur seule) */
+  .k-tag{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;background:#EEF1EE;color:#4A564F}
+  .k-tag::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .t-ok{background:var(--g-light);color:#1F5F45}
+  .t-card{background:#E3EEF6;color:#2A5778}
+  .t-trial{background:var(--cream-o);color:var(--orange-txt)}
+  .t-bad{background:#FBEAE8;color:#A6453B}
+  .t-off{background:#EEF1EE;color:#5E6A62}
+  .t-free{background:#EFEAF6;color:#5B4A7A}
+
+  /* Liste */
+  .k-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .k-chip{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.7);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 14px var(--sans);cursor:pointer}
+  .k-chip[aria-pressed="true"]{background:var(--g);border-color:var(--g);color:#fff}
+  .k-search{flex:1 1 220px;max-width:320px;margin-left:auto;font:15px var(--sans);padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:#fff}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th{text-align:left;font-size:13px;font-weight:600;color:var(--ink-2);padding:10px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr.k-row{cursor:pointer}
+  tr.k-row:hover td{background:rgba(220,239,227,.35)}
+  td .k-nm{font-weight:600}
+  td .s{color:var(--ink-2);font-size:13px}
+  .k-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .k-net{display:inline-flex;gap:6px}
+  .k-net span{font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid var(--line);color:#9AA39D}
+  .k-net span.k-on{background:var(--g-light);border-color:transparent;color:#1F5F45}
+  tr.k-detail td{background:rgba(255,255,255,.55);padding:14px 18px}
+  .k-shops{display:grid;gap:8px}
+  .k-shop{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px}
+  .k-shop .k-nm{min-width:220px}
+  .k-meter{display:inline-block;width:90px;height:6px;border-radius:6px;background:var(--g-light);vertical-align:middle;margin-left:6px;overflow:hidden}
+  .k-meter i{display:block;height:100%;background:var(--g)}
+  .k-meter.k-hi i{background:var(--orange-deep)}
+  .k-facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:10px;color:var(--ink-2);font-size:14px}
+  .k-facts b{color:var(--ink);font-weight:600}
+  .k-foot{color:var(--ink-2);font-size:13px;margin-top:14px}
+  .spin{width:38px;height:38px;margin:14vh auto 14px;border-radius:50%;border:4px solid var(--g-light);border-top-color:var(--g);animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  @media (max-width:900px){
+    .k-kpis{grid-template-columns:repeat(2,1fr)}
+    .k-hide-m{display:none}
+    .k-kpi .k-val{font-size:32px}
+  }
+  @media (max-width:560px){
+    .db{padding:18px 12px 60px}
+    th.k-hide-s,td.k-hide-s{display:none}
+    .k-search{max-width:none;margin-left:0}
+  }
+</style>
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
+<!--@include sprite-->
+
+<main class="db">
+  <div class="db-top">
+    <a class="brand" href="/"><svg><use href="#logo"/></svg>Vitrine</a>
+    <div class="who" id="who" hidden><span id="whoTxt"></span><button class="btn-s" id="refresh">Actualiser</button><button class="btn-s" id="logout">Se déconnecter</button></div>
+  </div>
+
+  <!-- Connexion -->
+  <section id="login" class="login glass" hidden>
+    <h1>Tableau de bord</h1>
+    <p class="sub">Page privée. Connectez-vous avec votre compte Vitrine.</p>
+    <form id="form" autocomplete="on">
+      <label for="email">Adresse e-mail</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="pw">Mot de passe</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <button class="btn-p" id="go" type="submit">Ouvrir le tableau de bord</button>
+    </form>
+    <div class="msg" id="loginMsg" hidden></div>
+    <p class="note">Seul le compte de l'équipe Vitrine peut voir cette page. Les autres comptes sont refusés par le serveur.</p>
+  </section>
+
+  <div id="loading" hidden><div class="spin" aria-hidden="true"></div><p class="sub" style="text-align:center">Chargement des clients…</p></div>
+
+  <section id="denied" class="login glass" hidden>
+    <h1>Accès refusé</h1>
+    <p class="sub">Ce compte n'a pas accès au tableau de bord.</p>
+    <button class="btn-p" id="other" style="margin-top:20px">Changer de compte</button>
+  </section>
+
+  <section id="oops" class="login glass" hidden>
+    <h1>Le serveur ne répond pas</h1>
+    <p class="sub" id="oopsTxt">Réessayez dans un instant.</p>
+    <button class="btn-p" id="retry" style="margin-top:20px">Réessayer</button>
+  </section>
+
+  <!-- Tableau de bord -->
+  <section id="dash" hidden>
+    <h1>Mes clients</h1>
+    <p class="sub" id="stamp"></p>
+
+    <div class="k-kpis">
+      <div class="k-kpi glass"><div class="k-lab">Clients payants</div><div class="k-val" id="kPaying">0</div><div class="k-more" id="kPayingMore"></div></div>
+      <div class="k-kpi glass"><div class="k-lab">Argent qui rentre chaque mois</div><div class="k-val" id="kMrr">0 €</div><div class="k-more" id="kMrrMore"></div></div>
+      <div class="k-kpi glass"><div class="k-lab">Essais gratuits en cours</div><div class="k-val" id="kTrials">0</div><div class="k-more" id="kTrialsMore"></div></div>
+      <div class="k-kpi glass"><div class="k-lab">Places fondateur restantes</div><div class="k-val" id="kFounder">0</div><div class="k-bar" aria-hidden="true"><i id="kFounderBar"></i></div><div class="k-more" id="kFounderMore"></div></div>
+    </div>
+
+    <div class="k-block glass">
+      <h2>À surveiller</h2>
+      <div id="alerts"></div>
+    </div>
+
+    <div class="k-block glass">
+      <h2>Les boutiques</h2>
+      <div class="k-tools" role="group" aria-label="Filtrer">
+        <button class="k-chip" data-f="tous" aria-pressed="true">Toutes</button>
+        <button class="k-chip" data-f="payants" aria-pressed="false">Payantes</button>
+        <button class="k-chip" data-f="essais" aria-pressed="false">En essai</button>
+        <button class="k-chip" data-f="termines" aria-pressed="false">Essai terminé</button>
+        <button class="k-chip" data-f="offerts" aria-pressed="false">Offertes</button>
+        <input class="k-search" id="q" type="search" placeholder="Chercher un nom, une ville…" aria-label="Chercher">
+      </div>
+      <table>
+        <thead><tr>
+          <th>Boutique</th>
+          <th>Offre</th>
+          <th class="k-hide-m">Fin d'essai</th>
+          <th class="k-hide-s">Réseaux</th>
+          <th class="k-num k-hide-s">Posts du mois</th>
+          <th class="k-num k-hide-m">Employés</th>
+          <th class="k-num k-hide-m">Boutiques</th>
+          <th class="k-num">Par mois</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="k-empty" id="noRows" hidden>Aucune boutique ici pour l'instant.</p>
+      <p class="k-foot">Touchez une ligne pour voir le détail : e-mail, boutiques, équipe, textes écrits par l'IA ce mois-ci. Les comptes offerts (famille, test) ne comptent pas dans les chiffres du haut.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var SUPA = 'https://fcnkaomxrmcprqrmpycu.supabase.co';
+  // Clé PUBLIQUE (« anon ») : elle ne donne accès à rien sans connexion. Les données passent par la fonction serveur,
+  // qui vérifie que le compte connecté est bien celui de Kelian.
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZjbmthb214cm1jcHJxcm1weWN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1NzMwNzYsImV4cCI6MjEwOTE0OTA3Nn0.zyqASi9YUs-DJyW4TslLIxJe7XXci5Q7-6aosY3u0uQ';
+  var KEY = 'vitrine-tdb-session';
+  var data = null, filter = 'tous', open = {};
+
+  var $ = function (id) { return document.getElementById(id); };
+  function show(id) { ['login', 'loading', 'denied', 'oops', 'dash'].forEach(function (k) { $(k).hidden = k !== id; }); $('who').hidden = id !== 'dash'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function euros(c) { return (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }) + ' €'; }
+  function date(iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'; }
+  function trade(t) { t = String(t || '').replace(/[-_]/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function plural(n, a, b) { return n + ' ' + (n > 1 ? b : a); }
+
+  // ---------- Session (gardée dans cet onglet seulement) ----------
+  function session() { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function save(s) { sessionStorage.setItem(KEY, JSON.stringify({ access: s.access_token, refresh: s.refresh_token, exp: Date.now() + (s.expires_in || 3600) * 1000, email: s.user && s.user.email })); }
+  function auth(path, body) {
+    return fetch(SUPA + '/auth/v1/' + path, { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); });
+  }
+  function token() {
+    var s = session();
+    if (!s) return Promise.resolve(null);
+    if (s.exp - Date.now() > 60000) return Promise.resolve(s.access);
+    return auth('token?grant_type=refresh_token', { refresh_token: s.refresh }).then(function (r) {
+      if (!r.ok) { sessionStorage.removeItem(KEY); return null; }
+      save(r.j); return r.j.access_token;
+    });
+  }
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    $('go').disabled = true; $('loginMsg').hidden = true;
+    auth('token?grant_type=password', { email: $('email').value.trim(), password: $('pw').value }).then(function (r) {
+      $('go').disabled = false;
+      if (!r.ok) { $('loginMsg').textContent = 'E-mail ou mot de passe incorrect.'; $('loginMsg').hidden = false; return; }
+      save(r.j); $('pw').value = ''; load();
+    }).catch(function () { $('go').disabled = false; $('loginMsg').textContent = 'Pas de connexion internet ?'; $('loginMsg').hidden = false; });
+  });
+  function logout() {
+    var s = session(); sessionStorage.removeItem(KEY); data = null;
+    if (s) fetch(SUPA + '/auth/v1/logout', { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + s.access } }).catch(function () {});
+    show('login');
+  }
+  $('logout').onclick = logout; $('other').onclick = logout;
+  $('retry').onclick = function () { load(); };
+  $('refresh').onclick = function () { load(); };
+
+  // ---------- Données ----------
+  function load() {
+    token().then(function (t) {
+      if (!t) { show('login'); return; }
+      if (!data) show('loading');
+      return fetch(SUPA + '/functions/v1/admin-dashboard', { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: '{}' })
+        .then(function (r) {
+          if (r.status === 401) { sessionStorage.removeItem(KEY); show('login'); return; }
+          if (r.status === 403) { show('denied'); return; }
+          if (!r.ok) throw new Error('http ' + r.status);
+          return r.json().then(function (j) { data = j; render(); show('dash'); });
+        });
+    }).catch(function () { show('oops'); });
+  }
+
+  var OFFER = {
+    fondateur: ['Fondateur', 't-ok'], mensuel: ['Mensuel', 't-ok'], annuel: ['Annuel', 't-ok'], equipe: ['Équipe', 't-ok'], autre: ['Autre', 't-ok'],
+    essai: ['Essai', 't-trial'], essai_termine: ['Essai terminé', 't-off'], offert: ['Offert', 't-free'],
+  };
+  var PAY = {
+    paye: ['Payé', 't-ok'], carte_enregistree: ['Carte enregistrée', 't-card'], paiement_echoue: ['Paiement échoué', 't-bad'],
+    essai: ['En essai', 't-trial'], resilie: ['Résilié', 't-off'], termine: ['Pas d\'offre choisie', 't-off'], offert: ['Offert', 't-free'],
+  };
+  var ALERT = { paiement_echoue: ['Paiement', 't-bad'], fin_essai: ['Fin d\'essai', 't-trial'], resiliation: ['Résiliation', 't-bad'], ne_poste_plus: ['Inactive', 't-off'] };
+  var TEAM = { seul: 'Seul', '2-5': '2 à 5', '6-10': '6 à 10', '11+': '11 et plus' };
+  function tag(pair) { return '<span class="k-tag ' + pair[1] + '">' + esc(pair[0]) + '</span>'; }
+
+  function render() {
+    var k = data.kpis;
+    $('stamp').textContent = 'Mis à jour le ' + new Date(data.generatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    var s = session(); $('whoTxt').textContent = s && s.email ? s.email : '';
+    $('kPaying').textContent = k.payingClients;
+    $('kPayingMore').textContent = k.cardOnFile ? plural(k.cardOnFile, 'carte enregistrée, payera à la fin de l\'essai', 'cartes enregistrées, payeront à la fin de l\'essai') : 'sur ' + plural(k.totalShops, 'boutique inscrite', 'boutiques inscrites');
+    $('kMrr').textContent = euros(k.mrrCents);
+    $('kMrrMore').textContent = 'soit ' + euros(k.mrrCents * 12) + ' sur un an';
+    $('kTrials').textContent = k.trials;
+    $('kTrialsMore').textContent = k.expiredTrials ? plural(k.expiredTrials, 'essai terminé sans offre', 'essais terminés sans offre') : 'aucun essai terminé sans offre';
+    $('kFounder').innerHTML = k.founderOpen ? k.founderLeft + ' <small>/ ' + k.founderPlaces + '</small>' : '—';
+    $('kFounderBar').style.width = k.founderPlaces ? Math.round(100 * (k.founderPlaces - k.founderLeft) / k.founderPlaces) + '%' : '0';
+    $('kFounderMore').textContent = k.founderOpen ? plural(k.founderPlaces - k.founderLeft, 'place prise', 'places prises') : 'offre fermée';
+
+    $('alerts').innerHTML = data.alerts.length ? data.alerts.map(function (a) {
+      return '<div class="k-alert">' + tag(ALERT[a.kind]) + '<div><b>' + esc(a.name) + '</b> · <span class="k-txt">' + esc(a.text) + '</span></div></div>';
+    }).join('') : '<p class="k-empty">Rien à signaler. Tout va bien.</p>';
+    rows();
+  }
+
+  function keep(c) {
+    var q = $('q').value.trim().toLowerCase();
+    if (q && (c.name + ' ' + c.city + ' ' + c.trade + ' ' + (c.email || '') + ' ' + c.ownerFirstName).toLowerCase().indexOf(q) < 0) return false;
+    if (filter === 'payants') return c.payState === 'paye' || c.payState === 'paiement_echoue' || c.payState === 'carte_enregistree';
+    if (filter === 'essais') return c.payState === 'essai';
+    if (filter === 'termines') return c.payState === 'termine' || c.payState === 'resilie';
+    if (filter === 'offerts') return c.free;
+    return true;
+  }
+
+  function rows() {
+    var list = data.companies.filter(keep);
+    $('noRows').hidden = list.length > 0;
+    $('rows').innerHTML = list.map(function (c) {
+      var trial = c.payState === 'essai' ? (c.trialDaysLeft <= 1 ? 'aujourd\'hui ou demain' : 'dans ' + c.trialDaysLeft + ' j') : (c.offer === 'essai_termine' ? 'terminé le ' + date(c.trialEndsAt) : '—');
+      var html = '<tr class="k-row" data-id="' + esc(c.id) + '" aria-expanded="' + (open[c.id] ? 'true' : 'false') + '">'
+        + '<td><div class="k-nm">' + esc(c.name) + '</div><div class="s">' + esc(trade(c.trade)) + ' · ' + esc(c.city) + '</div></td>'
+        + '<td>' + tag(OFFER[c.offer] || OFFER.autre) + (c.founderNumber ? ' <span class="s">n° ' + c.founderNumber + '</span>' : '') + '<div style="margin-top:4px">' + (c.payState === 'essai' || c.payState === 'offert' ? '' : tag(PAY[c.payState])) + '</div></td>'
+        + '<td class="k-hide-m">' + esc(trial) + '</td>'
+        + '<td class="k-hide-s"><span class="k-net"><span class="' + (c.instagram ? 'k-on' : '') + '" title="Instagram">IG</span><span class="' + (c.facebook ? 'k-on' : '') + '" title="Facebook">FB</span></span></td>'
+        + '<td class="k-num k-hide-s">' + c.postsThisMonth + '</td>'
+        + '<td class="k-num k-hide-m">' + c.employees + '</td>'
+        + '<td class="k-num k-hide-m">' + c.shopCount + '</td>'
+        + '<td class="k-num">' + (c.monthlyCents ? euros(c.monthlyCents) : '—') + '</td></tr>';
+      if (open[c.id]) html += '<tr class="k-detail"><td colspan="8">' + detail(c) + '</td></tr>';
+      return html;
+    }).join('');
+  }
+
+  function detail(c) {
+    var shops = c.shops.map(function (s) {
+      var pct = s.aiCap ? Math.min(100, Math.round(100 * s.aiTexts / s.aiCap)) : 0;
+      return '<div class="k-shop"><span class="k-nm">' + esc(s.name) + ' <span class="s">· ' + esc(s.city) + '</span></span>'
+        + '<span class="k-net"><span class="' + (s.instagram ? 'k-on' : '') + '">IG</span><span class="' + (s.facebook ? 'k-on' : '') + '">FB</span></span>'
+        + '<span>' + plural(s.postsThisMonth, 'post', 'posts') + ' ce mois</span>'
+        + '<span>Textes IA : <b>' + s.aiTexts + (s.aiCap ? ' / ' + s.aiCap : '') + '</b>' + (s.aiCap ? '<span class="k-meter' + (pct >= 80 ? ' k-hi' : '') + '"><i style="width:' + pct + '%"></i></span>' : ' (sans limite)') + '</span>'
+        + '<span class="s">Dernier post : ' + date(s.lastPostAt) + '</span></div>';
+    }).join('');
+    return '<div class="k-shops">' + shops + '</div><div class="k-facts">'
+      + '<span>Patron : <b>' + esc(c.ownerFirstName) + '</b></span>'
+      + '<span>E-mail : <b>' + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : 'pas encore donné') + '</b></span>'
+      + '<span>Inscrite le <b>' + date(c.createdAt) + '</b></span>'
+      + '<span>Taille déclarée : <b>' + esc(TEAM[c.declaredTeam] || 'non dite') + '</b></span>'
+      + '<span>Comptes ajoutés dans l\'appli : <b>' + plural(c.employees, 'employé', 'employés') + (c.teamAccounts - c.employees ? ', ' + plural(c.teamAccounts - c.employees, 'patron', 'patrons') : '') + '</b></span>'
+      + (c.cancelAtPeriodEnd ? '<span><b>Arrêt demandé à la fin du mois</b></span>' : '')
+      + '</div>';
+  }
+
+  $('rows').addEventListener('click', function (e) {
+    var tr = e.target.closest('tr.k-row'); if (!tr || e.target.closest('a')) return;
+    open[tr.dataset.id] = !open[tr.dataset.id]; rows();
+  });
+  document.querySelectorAll('.k-chip').forEach(function (b) {
+    b.onclick = function () { filter = b.dataset.f; document.querySelectorAll('.k-chip').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); rows(); };
+  });
+  $('q').addEventListener('input', rows);
+
+  load();
+})();
+</script>
+</body>
+</html>

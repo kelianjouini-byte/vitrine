@@ -39,3 +39,8 @@ verify_jwt = false
 # Boutons de paiement des e-mails de fin d'essai : ouverts sans être connecté, vérifie elle-même le jeton signé.
 [functions.pay-link]
 verify_jwt = false
+
+# Tableau de bord privé de Kelian (vitrineappli.fr/tableau-de-bord/) : jeton de connexion obligatoire,
+# puis la fonction vérifie elle-même que le compte est celui de Kelian (sinon 403).
+[functions.admin-dashboard]
+verify_jwt = true
