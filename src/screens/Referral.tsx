@@ -117,7 +117,7 @@ export function Referral() {
           <Card style={{ gap: 10 }}>
             <Title size={19}>Pour vous remercier</Title>
             <Body size={15}>
-              <Text style={{ fontWeight: '700' }}>Chaque commerçant que vous recommandez vous fait gagner 10 € par mois, à vie. Avec {steps}, Vitrine ne vous coûte plus rien.</Text>
+              <Text style={{ fontWeight: '700' }}>Chaque commerçant que vous recommandez vous fait gagner 10 € par mois, tant qu'il reste abonné. {info ? `À ${euros(info.priceCents)} par mois, avec ${steps}` : `Avec ${steps}`}, Vitrine ne vous coûte plus rien.</Text>
             </Body>
             <Body soft size={13}>« À vie » : tant que ces commerçants restent abonnés à Vitrine.</Body>
             <View style={{ gap: 6 }}>
@@ -183,7 +183,7 @@ export function Referral() {
               'Vous parlez de Vitrine à un commerçant que vous connaissez, et vous lui donnez votre code (message ou carte).',
               "Il essaie Vitrine 15 jours gratuitement.",
               "S'il s'abonne, il tape votre code au moment de payer : 10 € de moins pour lui pendant 3 mois.",
-              'Pour vous remercier, dès son premier paiement, vous payez 10 € de moins chaque mois, pour toujours.',
+              "Pour vous remercier, dès son premier paiement, vous payez 10 € de moins chaque mois, tant qu'il reste abonné.",
             ].map((t, i) => (
               <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
                 <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }}>

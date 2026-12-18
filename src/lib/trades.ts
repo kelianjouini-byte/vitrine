@@ -177,3 +177,26 @@ export function guessTrade(names: string[], naf?: string | null): Trade | undefi
   }
   return tradeFromNaf(naf);
 }
+
+/** Exemple de la case « Vos idées pour le texte », adapté au métier (une boulangère ne doit pas lire « pivoines »). */
+const NOTE_EXAMPLES: Partial<Record<BusinessType, string>> = {
+  fleuriste: 'pivoines du marché, petits bouquets à 15 €',
+  boulangerie: 'pain au levain sorti du four à 7 h, à réserver',
+  patisserie: 'nouvelle tarte de saison, sur commande la veille',
+  chocolatier: 'coffrets de fêtes, faits ici, à offrir',
+  caviste: 'nouveau vin du Rhône, dégustation samedi',
+  coiffure: 'nouvelle couleur, encore deux rendez-vous samedi',
+  beaute: 'soin du visage, rendez-vous libres jeudi',
+  barbier: 'taille de barbe, sans rendez-vous le matin',
+  restaurant: 'plat du jour, réservation conseillée',
+  boucherie: 'rôti ficelé maison, à commander la veille',
+  poissonnerie: 'arrivage de ce matin, huîtres pour le week-end',
+  fromagerie: 'plateau de fromages pour 6, sur commande',
+  primeur: 'premières clémentines, producteur de la région',
+  vetements: 'nouvelle collection arrivée, tailles du 36 au 46',
+  epicerie: 'producteur local, idée cadeau',
+};
+
+export function noteExample(id: BusinessType | null | undefined): string {
+  return `Ex. : ${(id && NOTE_EXAMPLES[id]) || 'nouveauté de la semaine, à découvrir en boutique'}`;
+}

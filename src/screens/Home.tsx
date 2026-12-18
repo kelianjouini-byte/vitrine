@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, Text, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Pressable, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { Body, Button, Card, Chevron, DateTile, IconTile, Label, Notice, Title } from '../components/ui';
 import { takePhoto, takePhotos, takeVideo, takeVideos } from '../lib/photo';
 import { accountState, FriendlyError } from '../lib/api';
-import { BulbIcon, ChartUpIcon, CheckIcon, GearIcon, ImageIcon, LinkIcon, StarIcon, StoreIcon } from '../components/icons';
-import { daysLeft, euros, isLiveStatus, offersFrom, placesLeftText, TRIAL_REPORT_DAYS_BEFORE } from '../lib/billing';
+import { BulbIcon, ChartUpIcon, CheckIcon, GearIcon, ImageIcon, LinkIcon, StarIcon, StoreIcon, VideoIcon } from '../components/icons';
+import { daysLeft, euros, isLiveStatus, offersFrom, TRIAL_REPORT_DAYS_BEFORE } from '../lib/billing';
 import { colors, fonts, glassSurface } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { daysUntil, inDaysLabel, upcomingEvents, upcomingHolidays } from '../lib/events';
@@ -36,6 +36,10 @@ export function Home({ open = false }: { open?: boolean } = {}) {
   };
   const connected = connections.filter((c) => c.status === 'connected').length;
   const scheduled = posts.find((p) => p.status === 'scheduled');
+  // Petit téléphone : le gros bouton et la carte « Première étape » se font plus petits, pour que « Publier » reste visible.
+  const win = useWindowDimensions();
+  const compact = win.height < 720 || win.width < 360;
+  const ring = compact ? 118 : 150;
   const days = next ? daysUntil(next.date) : 0;
   const [photoError, setPhotoError] = useState<string | null>(null);
   // Le gros bouton propose 2 choix : Photo (post ou story) ou Vidéo (Reel ou story).
@@ -123,6 +127,17 @@ export function Home({ open = false }: { open?: boolean } = {}) {
     }
   }
 
+  const scheduledDue = !!scheduled && new Date(scheduled.scheduledFor ?? scheduled.createdAt) <= new Date();
+  const scheduledCard = scheduled ? (
+          <Card onPress={() => { go({ name: 'planning' }); go({ name: 'planDay', day: dayKey(new Date(scheduled.scheduledFor ?? scheduled.createdAt)) }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <IconTile size={40}><CheckIcon size={20} color={colors.green} /></IconTile>
+            <View style={{ flex: 1 }}>
+              <Body style={{ fontWeight: '700' }}>{scheduledDue ? 'Votre post vous attend' : 'Un post est prêt'}</Body>
+              <Body soft size={15}>Prévu le {new Date(scheduled.scheduledFor ?? scheduled.createdAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Body>
+            </View>
+            <Chevron />
+          </Card>
+  ) : null;
   return (
     <DecorScroll.Provider value={season ? scrollY : null}>
     <Animated.ScrollView ref={scroll as never} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 24 }}>
@@ -184,22 +199,23 @@ export function Home({ open = false }: { open?: boolean } = {}) {
       {isPatron && connected === 0 && (
         <Card style={{ gap: 12, backgroundColor: 'rgba(252,239,217,0.9)', borderColor: colors.orange, borderWidth: 1.5 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <IconTile size={48} tone="orange"><LinkIcon size={24} color={colors.orangeText} /></IconTile>
+            {!compact && <IconTile size={48} tone="orange"><LinkIcon size={24} color={colors.orangeText} /></IconTile>}
             <View style={{ flex: 1 }}>
               <Body style={{ fontWeight: '700' }} size={18}>Première étape</Body>
-              <Body size={15}>Connectez Instagram et Facebook. Sans eux, Vitrine ne peut rien publier pour vous.</Body>
+              <Body size={15}>{compact ? 'Connectez Instagram et Facebook pour pouvoir publier.' : 'Connectez Instagram et Facebook. Sans eux, Vitrine ne peut rien publier pour vous.'}</Body>
             </View>
           </View>
           <Button title="Connecter mes réseaux" onPress={() => go({ name: 'settings' })} style={{ minHeight: 52 }} />
         </Card>
       )}
 
+      {scheduledDue && scheduledCard}
       {/* Le geste principal : un gros bouton rond, au centre, avec des ondes orange autour. */}
       <Pressable onPress={() => setChoosing((c) => !c)} accessibilityRole="button" accessibilityLabel="Publier : une photo ou une vidéo" accessibilityState={{ expanded: choosing }}
         style={({ pressed }) => ({ alignItems: 'center', gap: 8, paddingVertical: 14, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-        <PhotoButton />
-        {/* Centre du gros bouton : 14 (marge) + 75 (moitié du bouton). */}
-        <SeasonDecor active={season} zone="button" style={{ top: 89, left: -20, right: -20 }} />
+        <PhotoButton ring={ring} />
+        {/* Centre du gros bouton : 14 (marge) + la moitié du bouton. */}
+        <SeasonDecor active={season} zone="button" style={{ top: 14 + ring / 2, left: -20, right: -20 }} />
         <Text style={{ color: colors.greenDark, fontSize: 23, fontWeight: '700', fontFamily: fonts.body, marginTop: 6 }}>Publier</Text>
         <Body soft size={16}>{choosing ? 'Que voulez-vous montrer ?' : 'Touchez le bouton pour commencer'}</Body>
       </Pressable>
@@ -211,8 +227,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
             <MediaCard kind="video" active={opening === 'video'} onPress={shootVideo} delay={120} />
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Button title="Ma galerie" kind="secondary" icon={<ImageIcon size={20} color={colors.green} />} onPress={() => fromGallery('photo')} style={{ flex: 1, paddingHorizontal: 8 }} />
-            <Button title="Ma galerie" kind="secondary" icon={<ImageIcon size={20} color={colors.green} />} onPress={() => fromGallery('video')} style={{ flex: 1, paddingHorizontal: 8 }} />
+            <Button title="Mes photos" kind="secondary" icon={<ImageIcon size={20} color={colors.green} />} onPress={() => fromGallery('photo')} style={{ flex: 1, paddingHorizontal: 8 }} />
+            <Button title="Mes vidéos" kind="secondary" icon={<VideoIcon size={20} color={colors.green} />} onPress={() => fromGallery('video')} style={{ flex: 1, paddingHorizontal: 8 }} />
           </View>
         </View>
       )}
@@ -266,8 +282,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
         <Card onPress={() => go({ name: 'offers' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: 'rgba(252,239,217,0.8)' }}>
           <IconTile size={44} tone="orange"><ChartUpIcon size={22} color={colors.orangeText} /></IconTile>
           <View style={{ flex: 1 }}>
-            <Body style={{ fontWeight: '700' }}>{trialLeft <= 1 ? 'Dernier jour de votre essai gratuit' : `Votre essai gratuit se termine dans ${trialLeft} jours`}</Body>
-            <Body soft size={15}>Voir mon bilan et choisir mon offre.</Body>
+            <Body style={{ fontWeight: '700' }}>{trialLeft === 0 ? 'Votre essai gratuit est terminé' : trialLeft === 1 ? 'Dernier jour de votre essai gratuit' : `Votre essai gratuit se termine dans ${trialLeft} jours`}</Body>
+            <Body soft size={15}>{trialLeft === 0 ? "Rien n'a été prélevé. Choisissez une offre pour continuer." : 'Voir mon bilan et choisir mon offre.'}</Body>
           </View>
           <Chevron />
         </Card>
@@ -277,8 +293,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
         <Card onPress={() => go({ name: 'offers' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: 'rgba(252,239,217,0.8)', borderColor: colors.orange }}>
           <IconTile size={44} tone="orange"><StarIcon size={22} color={colors.orangeText} /></IconTile>
           <View style={{ flex: 1 }}>
-            <Body style={{ fontWeight: '700' }}>Offre fondateur : {placesLeftText(billing.founder.left).toLowerCase()}</Body>
-            <Body soft size={15}>{euros(offersFrom(billing).find((o) => o.id === 'founder')!.priceCents)} par mois sans engagement, pour les {billing.founder.places} premières boutiques.</Body>
+            <Body style={{ fontWeight: '700' }}>Offre fondateur : {euros(offersFrom(billing).find((o) => o.id === 'founder')!.priceCents)} par mois</Body>
+            <Body soft size={15}>Sans engagement, réservée aux {billing.founder.places} premières boutiques.</Body>
           </View>
           <Chevron />
         </Card>
@@ -308,7 +324,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
             </View>
             <Body soft size={15}>
               {isHoliday
-                ? (answer ? `Vous êtes ${answer.open ? 'ouvert' : 'fermé'} : prévenez vos clients la veille, Vitrine prépare le post.` : 'Êtes-vous ouvert ce jour-là ? Dites-le à Vitrine, on prévient vos clients.')
+                ? (answer ? `Vous êtes ${answer.open ? 'ouvert' : 'fermé'} : prévenez vos clients la veille, Vitrine prépare le post.` : 'Êtes-vous ouvert ce jour‑là ? Dites-le à Vitrine, on prévient vos clients.')
                 : `${next.strategy} Vitrine s'occupe de votre publication.`}
             </Body>
             <Text style={{ color: colors.green, fontWeight: '700', fontSize: 16, fontFamily: fonts.body }}>{isHoliday && !answer ? 'Répondre ›' : 'Découvrir ›'}</Text>
@@ -338,16 +354,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
             </Card>
           </View>}
         </View>
-        {scheduled && (
-          <Card onPress={() => go({ name: 'planning' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <IconTile size={40}><CheckIcon size={20} color={colors.green} /></IconTile>
-            <View style={{ flex: 1 }}>
-              <Body style={{ fontWeight: '700' }}>Un post est prêt</Body>
-              <Body soft size={15}>Prévu le {new Date(scheduled.scheduledFor ?? scheduled.createdAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Body>
-            </View>
-            <Chevron />
-          </Card>
-        )}
+        {scheduled && !scheduledDue && scheduledCard}
       </View>
     </Animated.ScrollView>
     </DecorScroll.Provider>

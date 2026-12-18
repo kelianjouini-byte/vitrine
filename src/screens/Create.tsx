@@ -3,7 +3,7 @@ import { unlockSounds } from '../lib/sfx';
 import { ActivityIndicator, Image, Platform as RNPlatform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { Body, Button, Chip, Field, Notice, PlatformPicker, defaultPlatforms, unconnectedPlatforms, Title, BackButton } from '../components/ui';
-import { CameraIcon, CheckIcon, CropIcon, ImageIcon, PencilIcon, RefreshIcon, SparkIcon, TrashIcon, SendIcon } from '../components/icons';
+import { CameraIcon, CheckIcon, ClockIcon, CropIcon, ImageIcon, PencilIcon, RefreshIcon, SparkIcon, TrashIcon, SendIcon } from '../components/icons';
 import { colors, fonts, glassSurface, radius } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { upcomingEvents } from '../lib/events';
@@ -15,12 +15,12 @@ import { hasOverlay } from '../lib/overlay';
 import { photoWithText } from '../lib/media';
 import { PhotoCropper } from '../components/PhotoCropper';
 import { PhotoCarousel } from '../components/PhotoCarousel';
-import { tradeById } from '../lib/trades';
+import { noteExample, tradeById } from '../lib/trades';
 import type { GeneratedPost, Platform, Post, PostIdea, PublicationResult, Tone } from '../lib/types';
 import { DEFAULT_TONE, toneLabel, TONES } from '../lib/business';
 import { AiTextsLeft, AiLimitNotice } from '../components/AiTexts';
 import type { AiTexts } from '../lib/billing';
-import { DAY_NAMES, dayLabel, parseDayKey, reminderDate, statusAfterPublish, weekday } from '../lib/planning';
+import { DAY_NAMES, dayKey, dayLabel, parseDayKey, reminderDate, statusAfterPublish, weekday } from '../lib/planning';
 
 type Phase = 'pick' | 'photos' | 'crop' | 'generating' | 'preview' | 'publishing';
 
@@ -385,9 +385,13 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
     };
   }
 
-  /** Planning : le post est rangé dans son jour, prêt à publier (rien n'est publié maintenant). */
-  async function keepForLater() {
-    if (!plannedFor || !slides.length) return;
+  /**
+   * Planning : le post est rangé dans un jour, prêt à publier (rien n'est publié maintenant).
+   * `day` : le jour choisi (« Programmer ») ; sinon celui du planning. `then` : où aller ensuite.
+   * Sert aussi à garder le post quand on part connecter Instagram et Facebook (la page web est rechargée au retour).
+   */
+  async function keepForLater(day: string | undefined = plannedFor, then: 'back' | 'day' | 'settings' = 'back') {
+    if (!day || !slides.length) return;
     if (!caption.trim()) {
       setError('Le texte est vide. Écrivez quelques mots ou demandez un nouveau texte.');
       return;
@@ -404,16 +408,29 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
       setError("Les photos n'ont pas pu être enregistrées. Vérifiez votre connexion et réessayez.");
       return;
     }
+    // Aujourd'hui : l'heure du rappel est peut-être passée, le post est simplement prêt.
+    const when = reminderDate(day, prefs.hour);
     upsertPost(buildPost(tags, {
       status: 'scheduled',
       publications: [],
-      scheduledFor: reminderDate(plannedFor, prefs.hour).toISOString(),
+      scheduledFor: (day === dayKey(new Date()) && when < new Date() ? new Date() : when).toISOString(),
       imagePaths,
       idempotencyKey: idempotencyKey.current,
     }));
     setBusy(false);
-    back(); // retour au jour du planning, qui montre le post prévu
+    if (then === 'settings') go({ name: 'settings' });
+    else if (then === 'day') { go({ name: 'planning' }); go({ name: 'planDay', day }); }
+    else back(); // retour au jour du planning, qui montre le post prévu
   }
+
+  // « Programmer » : les 7 prochains jours, aujourd'hui compris.
+  const [scheduling, setScheduling] = useState(false);
+  const [scheduleDay, setScheduleDay] = useState<string | null>(null);
+  const nextDays = useMemo(() => Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    return d;
+  }), []);
 
   // ------------------------------------------------------------------ rendu
 
@@ -430,7 +447,7 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
     <Field
       label="Vos idées pour le texte (facultatif)"
       hint="Écrivez en vrac ce que vous voulez dire. L'IA le glisse dans le texte avec ses mots. Les prix et les dates sont repris tels quels."
-      placeholder="Ex. : pivoines du marché, pour la fête des mères, petits bouquets aussi"
+      placeholder={noteExample(b.businessType)}
       value={notes}
       onChangeText={setNotes}
       multiline
@@ -630,17 +647,35 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
         </View>
       )}
 
-      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={canPublish ? () => go({ name: 'settings' }) : undefined} />
+      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} keepNote="Votre post est gardé. Il vous attendra sur l'accueil, prêt à publier." onConnect={canPublish ? () => keepForLater(dayKey(new Date()), 'settings') : undefined} />
 
       {error && <Notice tone="red" title="Nous avons besoin de votre attention" text={error} />}
 
       {plannedLabel ? (
         <>
-          <Button title={`Prévoir pour ${DAY_NAMES[weekday(parseDayKey(plannedFor!))].toLowerCase()}`} icon={<CheckIcon size={20} />} loading={busy} onPress={keepForLater} style={{ minHeight: 64 }} />
+          <Button title={`Prévoir pour ${DAY_NAMES[weekday(parseDayKey(plannedFor!))].toLowerCase()}`} icon={<CheckIcon size={20} />} loading={busy} onPress={() => keepForLater()} style={{ minHeight: 64 }} />
           <Button title={canPublish ? 'Publier maintenant' : 'Envoyer au patron maintenant'} kind="secondary" disabled={busy || blocked} onPress={publish} />
         </>
       ) : canPublish ? (
-        <Button title={alsoStory ? 'Publier le post et la story' : 'Publier maintenant'} disabled={blocked} onPress={publish} style={{ minHeight: 64 }} />
+        <>
+          <Button title={alsoStory ? 'Publier le post et la story' : 'Publier maintenant'} disabled={blocked} onPress={publish} style={{ minHeight: 64 }} />
+          {!alsoStory && (scheduling ? (
+            <View style={{ gap: 10 }}>
+              <Body style={{ fontWeight: '700' }}>Quel jour le publier ?</Body>
+              <Body soft size={15}>{`Ce jour-là, à ${prefs.hour} h, Vitrine vous le rappelle. Un appui sur « Publier » et c'est parti.`}</Body>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {nextDays.map((d, i) => {
+                  const k = dayKey(d);
+                  return <Chip key={k} label={i === 0 ? "Aujourd'hui" : i === 1 ? 'Demain' : `${DAY_NAMES[weekday(d)]} ${d.getDate()}`} selected={scheduleDay === k} onPress={() => setScheduleDay(k)} />;
+                })}
+              </View>
+              <Button title={scheduleDay ? `Programmer pour ${dayLabel(parseDayKey(scheduleDay)).toLowerCase()}` : 'Choisissez un jour'} icon={<CheckIcon size={20} />} disabled={!scheduleDay} loading={busy} onPress={() => keepForLater(scheduleDay!, 'day')} />
+              <Button title="Annuler" kind="ghost" onPress={() => { setScheduling(false); setScheduleDay(null); }} />
+            </View>
+          ) : (
+            <Button title="Programmer" kind="secondary" icon={<ClockIcon size={20} color={colors.green} />} onPress={() => setScheduling(true)} />
+          ))}
+        </>
       ) : (
         <>
           <Button title="Envoyer au patron" icon={<SendIcon size={22} color={colors.white} />} loading={busy} onPress={publish} style={{ minHeight: 64 }} />
