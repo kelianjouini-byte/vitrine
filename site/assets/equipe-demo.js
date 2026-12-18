@@ -9,27 +9,27 @@
 
   const RAYONS = [
     { r: 'fruits et légumes', who: ['Julie', 'Inès', 'Thomas', 'Nadia'], posts: [
-      ['fl-clementines', 'Les premières clémentines de Corse sont arrivées, avec leurs feuilles.', '#clementines #fruitsdesaison'],
-      ['fl-legumes', 'Courge, poireaux, carottes : le panier de saison est prêt.', '#legumesdesaison #faitmaison'],
-      ['fl-pommes', 'Pommes et poires croquantes, à croquer ou en tarte.', '#pommes #circuitcourt']] },
+      ['fl-clementines', '🍊 Les premières clémentines de Corse sont arrivées, avec leurs feuilles ! Juteuses et sucrées, parfaites pour le goûter. Venez les choisir au rayon ! 😋', '#aixenprovence #clementines #fruitsdesaison #corse #primeur #mangerlocal'],
+      ['fl-legumes', '🥕 Courge, poireaux, carottes : le panier de saison est prêt ! De quoi faire une bonne soupe bien chaude cette semaine. 🍲 Tout est frais au rayon, venez vous servir !', '#aixenprovence #legumesdesaison #soupe #primeur #mangersain #mangerlocal'],
+      ['fl-pommes', '🍎 Pommes et poires bien croquantes, à croquer ou en tarte ! Notre équipe vous conseille les meilleures variétés. Passez au rayon, on vous attend ! 😊', '#aixenprovence #pommes #fruitsdesaison #tarteauxpommes #primeur #circuitcourt']] },
     { r: 'boucherie', who: ['Marc', 'Karim', 'Pierre', 'Yanis'], posts: [
-      ['bou-cote', 'La côte de bœuf persillée est prête pour le week-end.', '#boucherie #cotedeboeuf'],
-      ['bou-roti', 'Le rôti du dimanche, ficelé ce matin par nos bouchers.', '#rotidudimanche #boucherie'],
-      ['bou-plateau', 'Plateau de charcuterie maison pour vos apéritifs des fêtes.', '#charcuterie #aperitif'],
-      ['bou-grill', 'Brochettes et saucisses maison, prêtes à griller.', '#barbecue #faitmaison']] },
+      ['bou-cote', '🥩 La côte de bœuf persillée est prête pour le week-end ! Coupée à l’épaisseur que vous voulez. 🔥 Passez la choisir au rayon boucherie !', '#aixenprovence #boucherie #cotedeboeuf #viandedequalite #barbecue #weekend'],
+      ['bou-roti', '🍖 Le rôti du dimanche, ficelé ce matin par nos bouchers ! Tendre et prêt à mettre au four. 👨‍🍳 Réservez le vôtre au rayon, on vous conseille la cuisson !', '#aixenprovence #boucherie #rotidudimanche #faitmaison #repasdefamille #artisanboucher'],
+      ['bou-plateau', '🥓 Plateau de charcuterie maison pour vos apéritifs des fêtes ! Saucisson, jambon, terrines… 🎄 Commandez le vôtre au rayon boucherie !', '#aixenprovence #charcuterie #aperitif #plateauapero #fetesdefinannee #faitmaison'],
+      ['bou-grill', '🔥 Brochettes et saucisses maison, prêtes à griller ! Préparées ce matin par l’équipe. Passez au rayon boucherie, il y en a pour tous les goûts ! 😉', '#aixenprovence #barbecue #brochettes #saucissesmaison #faitmaison #boucherie']] },
     { r: 'boulangerie', who: ['Sonia', 'Léa', 'Hugo', 'Manon'], posts: [
-      ['bo-viennoiseries', 'Croissants et baguettes tradition, tout juste sortis du four.', '#boulangerie #croissants'],
-      ['bo-galette', 'La galette frangipane est de retour, avec sa fève.', '#galettedesrois #frangipane'],
-      ['bo-pains', 'Pain de campagne, pain aux céréales et éclairs du jour.', '#painfrais #patisserie']] },
+      ['bo-viennoiseries', '🥐 Croissants et baguettes tradition, tout juste sortis du four ! Dorés, croustillants, encore tièdes. ☕ Venez les chercher au rayon boulangerie !', '#aixenprovence #boulangerie #croissants #baguettetradition #viennoiseries #painchaud'],
+      ['bo-galette', '👑 La galette frangipane est de retour, avec sa fève ! Feuilletée et bien dorée. Qui sera le roi cette année ? Venez la chercher au rayon ! 😄', '#aixenprovence #galettedesrois #frangipane #epiphanie #boulangerie #faitmaison'],
+      ['bo-pains', '🍞 Pain de campagne, pain aux céréales et éclairs du jour ! Tout est cuit sur place. Passez au rayon boulangerie, ça sent bon ! 😋', '#aixenprovence #painfrais #painartisanal #patisserie #eclairs #boulangerie']] },
     { r: 'fromagerie', who: ['Claire', 'Antoine', 'Sarah'], posts: [
-      ['fr-plateau', 'Comté, camembert, chèvre : notre plateau de fromages des fêtes.', '#fromage #plateaudefromages'],
-      ['fr-raclette', 'La raclette est servie : fromage, pommes de terre et charcuterie.', '#raclette #hiver']] },
+      ['fr-plateau', '🧀 Comté, camembert, chèvre : notre plateau de fromages des fêtes est prêt ! 🍇 Notre équipe vous aide à composer le vôtre. Venez goûter au rayon !', '#aixenprovence #fromage #plateaudefromages #fromagerie #fetesdefinannee #fromagesfrancais'],
+      ['fr-raclette', '🫕 La raclette est servie : fromage, pommes de terre et charcuterie ! Le repas parfait des soirées d’hiver. ❄️ Tout est au rayon fromagerie !', '#aixenprovence #raclette #hiver #fromage #soireeentreamis #fromagerie']] },
     { r: 'poissonnerie', who: ['Lucas', 'Amandine', 'Mehdi'], posts: [
-      ['po-huitres', 'Huîtres et crevettes : l’étal des fêtes est sur la glace.', '#huitres #fruitsdemer'],
-      ['po-dorades', 'Dorades entières, arrivées ce matin. On les prépare pour vous.', '#poissonnerie #poissonfrais']] },
+      ['po-huitres', '🦪 Huîtres et crevettes : l’étal des fêtes est sur la glace ! Bien fraîches pour vos réveillons. 🎄 Passez commande au rayon, on vous les ouvre !', '#aixenprovence #huitres #fruitsdemer #poissonnerie #reveillon #produitsfrais'],
+      ['po-dorades', '🐟 Dorades entières, arrivées ce matin ! On les vide et on les prépare pour vous. 🍋 Venez les choisir au rayon poissonnerie !', '#aixenprovence #poissonnerie #poissonfrais #dorade #produitsdelamer #mediterranee']] },
     { r: 'cave', who: ['Paul', 'Émilie', 'Romain'], posts: [
-      ['cave-rouge', 'Un rouge du Luberon, souple et fruité, à petit prix.', '#vin #luberon'],
-      ['cave-champagne', 'Champagne au frais pour le réveillon : on vous conseille au rayon.', '#champagne #reveillon']] },
+      ['cave-rouge', '🍷 Un rouge du Luberon, souple et fruité, parfait avec un bon plat d’hiver ! Notre caviste vous conseille au rayon. Venez le découvrir ! 🍇', '#aixenprovence #vin #vinsduluberon #vinrouge #provence #accordsmetsvins'],
+      ['cave-champagne', '🍾 Le champagne est au frais pour le réveillon ! Brut, rosé, demi-sec : on vous aide à choisir. 🥂 Passez nous voir au rayon cave !', '#aixenprovence #champagne #reveillon #nouvelan #fetesdefinannee #caviste']] },
   ];
 
   const pick = a => a[Math.floor(Math.random() * a.length)];
