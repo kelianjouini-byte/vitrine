@@ -39,7 +39,7 @@ export function Fetes() {
         const n = daysUntil(e.date);
         const a = h ? holidayAnswer(b, h) : undefined;
         const askOpen = h && !a;
-        const holidayLine = h ? (a ? `Jour férié : vous êtes ${a.open ? 'ouvert' : 'fermé'}. Prévenez vos clients la veille.` : 'Jour férié : êtes-vous ouvert ce jour-là ?') : null;
+        const holidayLine = h ? (a ? `Jour férié : vous êtes ${a.open ? 'ouvert' : 'fermé'}. Prévenez vos clients la veille.` : 'Jour férié : êtes-vous ouvert ce jour‑là ?') : null;
         const openHoliday = () => go({ name: 'planDay', day: dayKey(e.date) });
 
         if (e.category === 'ferie') {

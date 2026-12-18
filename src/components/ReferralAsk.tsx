@@ -6,7 +6,7 @@ import { colors, radius } from '../lib/theme';
 import { load, save } from '../lib/storage';
 import { isBackendConfigured } from '../lib/config';
 import { useApp } from '../lib/store';
-import { offersFrom } from '../lib/billing';
+import { euros, offersFrom } from '../lib/billing';
 import { referralsUntilFree } from '../lib/referral';
 
 /**
@@ -41,7 +41,7 @@ export function ReferralAsk({ monthKey, eligible, onSend }: { monthKey: string; 
           </View>
           <Title size={25} style={{ textAlign: 'center' }}>Un bon mois !</Title>
           <Body soft center>Vous connaissez un commerçant à qui Vitrine rendrait service ? Parlez-lui-en.</Body>
-          <Body center size={15} style={{ fontWeight: '700' }}>Chaque commerçant que vous recommandez vous fait gagner 10 € par mois, à vie. Avec {freeAt}, Vitrine ne vous coûte plus rien.</Body>
+          <Body center size={15} style={{ fontWeight: '700' }}>Chaque commerçant que vous recommandez vous fait gagner 10 € par mois, tant qu'il reste abonné. À {euros(offer.priceCents)} par mois, avec {freeAt}, Vitrine ne vous coûte plus rien.</Body>
           <Body soft center size={13}>« À vie » : tant que ces commerçants restent abonnés à Vitrine.</Body>
           <Button title="En parler à un commerçant" onPress={() => { setOpen(false); onSend(); }} />
           <Button title="Plus tard" kind="ghost" onPress={() => setOpen(false)} />

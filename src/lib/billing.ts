@@ -65,11 +65,6 @@ export function isBigTeam(employeeCount: string | null | undefined): boolean {
   return employeeCount === '6-10' || employeeCount === '11+';
 }
 
-/** Phrase du compteur : « Plus que 9 places », « Plus qu'une place ». */
-export function placesLeftText(left: number): string {
-  return left === 1 ? "Plus qu'une place" : `Plus que ${left} places`;
-}
-
 export interface BillingStatus {
   /** false : le paiement en ligne n'est pas encore activé sur le serveur. */
   configured: boolean;

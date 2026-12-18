@@ -144,12 +144,12 @@ export function eventsForYear(year: number, postalCode?: string): CommercialEven
 
   const list: Omit<CommercialEvent, 'id' | 'key'>[] = [
     { name: 'Nouvel An', date: d(year, 1, 1), category: 'fete', emoji: '🥂', description: 'Souhaitez une belle année à vos clients.', notifyDaysBefore: 3, strategy: 'Une photo de votre boutique et un mot de remerciement.', relevantFor: 'all' },
-    { name: 'Épiphanie', date: epiphany(year), category: 'religieux', emoji: '👑', description: 'Le temps des galettes des rois.', notifyDaysBefore: 7, strategy: 'Montrez vos galettes et vos fèves.', relevantFor: ['boulangerie', 'patisserie', 'traiteur'] },
+    { name: 'Épiphanie', date: epiphany(year), endDate: d(year, 1, 31), category: 'religieux', emoji: '👑', description: 'Le temps des galettes des rois, tout le mois de janvier.', notifyDaysBefore: 7, strategy: 'Montrez vos galettes et vos fèves.', relevantFor: ['boulangerie', 'patisserie', 'traiteur'] },
     { name: "Soldes d'hiver", date: winter.start, endDate: winter.end, category: 'soldes', emoji: '🏷️', description: '4 semaines de soldes.', notifyDaysBefore: 5, strategy: 'Annoncez vos soldes (avec vos vrais pourcentages).', relevantFor: SALES, note: salesNote },
     { name: 'Chandeleur', date: d(year, 2, 2), category: 'fete', emoji: '🥞', description: "C'est le jour des crêpes.", notifyDaysBefore: 5, strategy: 'Une photo de crêpes ou de vos produits pour les crêpes.', relevantFor: ['boulangerie', 'patisserie', 'epicerie', 'restaurant', 'fromagerie', 'bar'] },
-    { name: 'Saint-Valentin', date: d(year, 2, 14), category: 'fete', emoji: '❤️', description: 'La fête des amoureux.', notifyDaysBefore: 10, strategy: 'Vos plus belles idées cadeaux.', relevantFor: [...GIFTS, 'restaurant', 'barbier'] },
+    { name: 'Saint-Valentin', date: d(year, 2, 14), category: 'fete', emoji: '❤️', description: 'La fête des amoureux.', notifyDaysBefore: 10, strategy: 'Vos plus belles idées cadeaux.', relevantFor: [...GIFTS, 'restaurant', 'barbier', 'boulangerie'] },
     { name: 'Mardi Gras', date: addDays(easter, -47), category: 'fete', emoji: '🎭', description: 'Beignets et déguisements.', notifyDaysBefore: 5, strategy: 'Vos beignets ou une touche festive.', relevantFor: ['boulangerie', 'patisserie', 'restaurant', 'jouets'] },
-    { name: 'Fête des grands-mères', date: nthWeekday(year, 3, 0, 1), category: 'fete', emoji: '👵', description: 'Le premier dimanche de mars : un cadeau pour mamie.', notifyDaysBefore: 7, strategy: 'Une idée cadeau douce et simple.', relevantFor: ['fleuriste', 'chocolatier', 'patisserie', 'beaute', 'bijouterie', 'cadeaux', 'onglerie', 'jardinerie'] },
+    { name: 'Fête des grands-mères', date: nthWeekday(year, 3, 0, 1), category: 'fete', emoji: '👵', description: 'Le premier dimanche de mars : un cadeau pour mamie.', notifyDaysBefore: 7, strategy: 'Une idée cadeau douce et simple.', relevantFor: ['fleuriste', 'chocolatier', 'patisserie', 'boulangerie', 'beaute', 'bijouterie', 'cadeaux', 'onglerie', 'jardinerie'] },
     { name: 'Journée des droits des femmes', date: d(year, 3, 8), category: 'fete', emoji: '💜', description: 'Le 8 mars.', notifyDaysBefore: 5, strategy: 'Mettez en avant les femmes de votre équipe ou de vos producteurs.', relevantFor: ['fleuriste', 'beaute', 'onglerie', 'librairie'] },
     { name: 'Saint-Patrick', date: d(year, 3, 17), category: 'fete', emoji: '☘️', description: 'La fête irlandaise du 17 mars.', notifyDaysBefore: 5, strategy: 'Une ambiance verte et festive.', relevantFor: ['bar', 'restaurant'] },
     { name: 'Arrivée du printemps', date: d(year, 3, 20), category: 'saison', emoji: '🌷', description: 'Le printemps commence autour du 20 mars.', notifyDaysBefore: 5, strategy: 'Vos nouveautés de printemps.', relevantFor: ['fleuriste', 'jardinerie', 'vetements', 'chaussures', 'primeur', 'toilettage', 'opticien', 'pressing', 'cadeaux'] },
@@ -158,8 +158,8 @@ export function eventsForYear(year: number, postalCode?: string): CommercialEven
     { name: 'Journée mondiale du livre', date: d(year, 4, 23), category: 'fete', emoji: '📖', description: 'Le 23 avril.', notifyDaysBefore: 5, strategy: 'Un coup de cœur de lecture.', relevantFor: ['librairie'] },
     { name: 'Fête du Travail', date: d(year, 5, 1), category: 'fete', emoji: '🌿', description: 'Le muguet porte-bonheur.', notifyDaysBefore: 5, strategy: 'Vos brins de muguet (ou un mot sur vos horaires si vous les avez précisés).', relevantFor: ['fleuriste', 'jardinerie'] },
     { name: 'Saint-Honoré', date: d(year, 5, 16), category: 'fete', emoji: '🥐', description: 'Le 16 mai, la fête des boulangers et pâtissiers.', notifyDaysBefore: 5, strategy: 'Montrez votre fournil et votre équipe.', relevantFor: ['boulangerie', 'patisserie'] },
-    { name: 'Fête des mères', date: mothersDay(year), category: 'fete', emoji: '🌸', description: 'Gâtez toutes les mamans.', notifyDaysBefore: 12, strategy: 'Vos plus belles créations pour les mamans.', relevantFor: [...GIFTS, 'restaurant', 'jardinerie', 'traiteur'] },
-    { name: 'Fête des pères', date: fathersDay(year), category: 'fete', emoji: '👔', description: 'Un cadeau pour papa.', notifyDaysBefore: 10, strategy: 'Une idée cadeau pour les papas.', relevantFor: ['caviste', 'chocolatier', 'vetements', 'chaussures', 'coiffure', 'barbier', 'artisan', 'restaurant', 'epicerie', 'boucherie', 'fromagerie', 'bijouterie', 'cadeaux', 'librairie'] },
+    { name: 'Fête des mères', date: mothersDay(year), category: 'fete', emoji: '🌸', description: 'Gâtez toutes les mamans.', notifyDaysBefore: 12, strategy: 'Vos plus belles créations pour les mamans.', relevantFor: [...GIFTS, 'restaurant', 'jardinerie', 'traiteur', 'boulangerie'] },
+    { name: 'Fête des pères', date: fathersDay(year), category: 'fete', emoji: '👔', description: 'Un cadeau pour papa.', notifyDaysBefore: 10, strategy: 'Une idée cadeau pour les papas.', relevantFor: ['caviste', 'chocolatier', 'patisserie', 'boulangerie', 'vetements', 'chaussures', 'coiffure', 'barbier', 'artisan', 'restaurant', 'epicerie', 'boucherie', 'fromagerie', 'bijouterie', 'cadeaux', 'librairie'] },
     { name: 'Fête de la musique', date: d(year, 6, 21), category: 'saison', emoji: '🎶', description: "Le premier soir de l'été.", notifyDaysBefore: 5, strategy: "Une ambiance d'été dans votre boutique.", relevantFor: ['restaurant', 'caviste', 'epicerie', 'bar'] },
     { name: "Soldes d'été", date: summer.start, endDate: summer.end, category: 'soldes', emoji: '☀️', description: '4 semaines de soldes.', notifyDaysBefore: 5, strategy: 'Annoncez vos soldes (avec vos vrais pourcentages).', relevantFor: SALES, note: salesNote },
     { name: 'Saint-Fiacre', date: d(year, 8, 30), category: 'fete', emoji: '🌻', description: 'Le 30 août, la fête des jardiniers.', notifyDaysBefore: 5, strategy: 'Vos plantes et vos conseils de fin d\'été.', relevantFor: ['jardinerie', 'fleuriste'] },
@@ -306,7 +306,8 @@ export const shortMonth = (date: Date) => MONTHS[date.getMonth()].replace('.', '
 export const longDate = (date: Date) => `${date.getDate()} ${MONTHS_LONG[date.getMonth()]}`;
 
 export function inDaysLabel(n: number): string {
-  if (n <= 0) return "Aujourd'hui";
+  if (n < 0) return 'En ce moment';
+  if (n === 0) return "Aujourd'hui";
   if (n === 1) return 'Demain';
   return `Dans ${n} jours`;
 }
