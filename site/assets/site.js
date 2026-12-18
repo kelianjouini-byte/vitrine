@@ -34,18 +34,22 @@
 
   /* Les commerces qui tournent : images dessinées en 3D (pas de vraies photos). */
   const SHOPS = [
-    { key: 'fleuriste', trade: 'Fleuriste', handle: 'fleursdemarie', city: 'Aix-en-Provence',
-      lines: ['Le bouquet de', 'la semaine est arrivé : pivoines,', 'marguerites et eucalyptus.', 'Il vous attend en boutique.'],
-      tags: ['#aixenprovence', '#fleuristeaix'], who: 'claire.aix', said: 'Magnifique ! Je passe demain.', likes: 128, views: 1240 },
     { key: 'boulangerie', trade: 'Boulangerie', handle: 'lefournil.marseille', city: 'Marseille',
-      lines: ['Les baguettes', 'tradition sortent du four chaque', 'heure, croustillantes et tièdes.', 'Elles vous attendent au comptoir.'],
-      tags: ['#marseille', '#boulangeriemarseille'], who: 'julien.mrs', said: 'La meilleure baguette du quartier.', likes: 214, views: 1870 },
-    { key: 'caviste', trade: 'Caviste', handle: 'lacavedepaul', city: 'Aix-en-Provence',
-      lines: ['Nouvel arrivage :', 'un rouge du Luberon, souple et', 'fruité, parfait pour l’hiver. On', 'vous le fait goûter en boutique.'],
-      tags: ['#aixenprovence', '#cavisteaix'], who: 'sophie.aix', said: 'Je note pour samedi soir !', likes: 96, views: 980 },
+      lines: ['🥖 Ça sent bon', 'le pain chaud ! Nos baguettes', 'tradition sortent du four toute', 'la journée, croustillantes et', 'tièdes. Passez les goûter, on', 'vous attend au comptoir ! 😋☀️'],
+      tags: ['#marseille', '#boulangeriemarseille', '#baguettetradition', '#painartisanal', '#faitmaison', '#artisanboulanger', '#commercedeproximite'],
+      who: 'julien.mrs', said: 'J’en prends deux en rentrant !', likes: 214, views: 1870 },
     { key: 'boucherie', trade: 'Boucherie', handle: 'boucheriemartin', city: 'Marseille',
-      lines: ['La côte de bœuf', 'persillée est prête pour le', 'week-end. Tendre, à griller.', 'Réservez la vôtre en boutique.'],
-      tags: ['#marseille', '#boucheriemarseille'], who: 'marc.mrs', said: 'On la prend dimanche !', likes: 167, views: 1530 },
+      lines: ['🥩 Le week-end', 'se prépare ici ! Notre côte de', 'bœuf persillée, coupée devant', 'vous, parfaite pour le grill. 🔥', 'Réservez la vôtre ou passez', 'nous voir, on vous conseille ! 😉'],
+      tags: ['#marseille', '#boucheriemarseille', '#cotedeboeuf', '#artisanboucher', '#viandedequalite', '#barbecue', '#commercedeproximite'],
+      who: 'marc.mrs', said: 'Je passe la réserver demain !', likes: 167, views: 1530 },
+    { key: 'caviste', trade: 'Caviste', handle: 'lacavedepaul', city: 'Aix-en-Provence',
+      lines: ['🍷 Nouvel arrivage à', 'la cave ! Un rouge du Luberon,', 'souple et fruité, parfait avec', 'vos plats d’hiver et vos fêtes. 🎄', 'Venez le goûter : Paul vous', 'le fait déguster en boutique ! 🥂'],
+      tags: ['#aixenprovence', '#cavisteaix', '#vinsduluberon', '#vinrouge', '#degustation', '#provence', '#commercedeproximite'],
+      who: 'sophie.aix', said: 'Je viens le goûter samedi !', likes: 96, views: 980 },
+    { key: 'fleuriste', trade: 'Fleuriste', handle: 'fleursdemarie', city: 'Aix-en-Provence',
+      lines: ['🌸 Le bouquet de la', 'semaine est arrivé ! Pivoines,', 'marguerites et eucalyptus,', 'composés ce matin. 💐 À offrir', 'ou pour se faire plaisir : il vous', 'attend en boutique ! 😊'],
+      tags: ['#aixenprovence', '#fleuristeaix', '#bouquetdelasemaine', '#pivoines', '#fleursfraiches', '#artisanfleuriste', '#provence'],
+      who: 'claire.aix', said: 'Magnifique ! Je passe demain.', likes: 128, views: 1240 },
   ];
   const photo = k => `/img/photo-${k}.jpg`, shopImg = k => `/img/boutique-${k}.jpg`;
   SHOPS.forEach(d => { new Image().src = photo(d.key); new Image().src = shopImg(d.key); }); // déjà chargées quand elles tournent
@@ -69,7 +73,8 @@
   const CW = 150;
   const home = [30, 250];
   const homeT = `translate(${home[0]}px, ${home[1]}px) rotate(-7deg)`;
-  const fr0 = ph(9, 9 + 68), frW = 194 * K, frH = 150 * K;
+  const FRAME_H = 108; // même hauteur que .frame dans site.css
+  const fr0 = ph(9, 9 + 64), frW = 194 * K, frH = FRAME_H * K;
   const endT = `translate(${fr0[0]}px, ${fr0[1]}px) scale(${frW / CW}, ${frH / CW})`;
   Object.assign(hint.style, { left: '40px', top: (home[1] + CW + 34) + 'px' });
   Object.assign(replay.style, { left: '40px', top: (home[1] + CW + 30) + 'px' });
@@ -86,8 +91,9 @@
     const scene = $('shopScene'); scene.src = shopImg(d.key);
     $('pcTag').textContent = d.trade; $('sHandle').textContent = d.handle; $('sCity').textContent = d.city;
     const ls = document.querySelectorAll('#caption .cap-line');
-    ls[0].innerHTML = `<b>${d.handle}</b> ${d.lines[0]}`; for (let k = 1; k < 4; k++) ls[k].textContent = d.lines[k];
-    $('tag1').textContent = d.tags[0]; $('tag2').textContent = d.tags[1];
+    ls[0].innerHTML = `<b>${d.handle}</b> ${d.lines[0]}`; for (let k = 1; k < ls.length; k++) ls[k].textContent = d.lines[k] || '';
+    const tg = $('tags'); tg.textContent = '';
+    d.tags.forEach((t, k) => { const e = document.createElement('span'); e.className = 'tag'; e.style.setProperty('--d', (k * 0.09) + 's'); e.textContent = t; tg.append(e, ' '); });
     $('cmName').textContent = d.who; $('cmText').textContent = d.said;
   };
   const nextShop = () => {
@@ -147,7 +153,7 @@
   };
   const final = () => {
     stage.classList.remove('ready'); card.style.opacity = 0;
-    ['lit', 'glowoff', 'l1', 'l2', 'l3', 'l4', 'tags-on', 'done', 'social', 'social2', 'ended'].forEach(add);
+    ['lit', 'glowoff', 'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'tags-on', 'done', 'social', 'social2', 'ended'].forEach(add);
     const D = SHOPS[cur]; cL.textContent = D.likes; cV.textContent = D.views.toLocaleString('fr-FR'); likesTxt.textContent = D.likes + ' j’aime';
   };
   let busy = false;
@@ -160,12 +166,14 @@
     at(650, () => { add('lit'); card.style.opacity = 0; });
     at(1200, () => add('writing-on'));
     at(2100, () => { stage.classList.remove('writing-on'); add('l1'); add('glowoff'); });
-    at(2600, () => add('l2'));
-    at(3100, () => add('l3'));
-    at(3600, () => add('l4'));
-    at(4100, () => add('tags-on'));
+    at(2500, () => add('l2'));
+    at(2900, () => add('l3'));
+    at(3300, () => add('l4'));
+    at(3700, () => add('l5'));
+    at(4100, () => add('l6'));
+    at(4500, () => add('tags-on'));
     // à la personne d'appuyer : le bouton brille et attend son clic
-    at(4700, () => { add('await-pub'); pubBtn.tabIndex = 0; if (params.has('auto')) at(1200, publishNow); });
+    at(5500, () => { add('await-pub'); pubBtn.tabIndex = 0; if (params.has('auto')) at(1200, publishNow); });
   };
   const pubBtn = stage.querySelector('.publish');
   const publishNow = () => {
@@ -227,7 +235,7 @@
     if (e === 1) { stage.classList.remove('ready'); card.classList.remove('idle'); card.classList.add('dragging'); card.style.transition = 'none';
       card.style.transform = `translate(${fr0[0] - 60}px, ${fr0[1] + 10}px) rotate(4deg) scale(1.04)`; frameEl.classList.add('target'); }
     if (e === 2) { stage.classList.remove('ready'); card.style.opacity = 0; ['lit', 'l1', 'l2', 'glowoff'].forEach(add); }
-    if (e === 3) { stage.classList.remove('ready'); card.style.opacity = 0; ['lit', 'glowoff', 'l1', 'l2', 'l3', 'l4', 'tags-on'].forEach(add); }
+    if (e === 3) { stage.classList.remove('ready'); card.style.opacity = 0; ['lit', 'glowoff', 'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'tags-on'].forEach(add); }
     if (e >= 4) { final(); burst(); }
   }
 })();
