@@ -29,7 +29,7 @@
   const items = [];
   const seen = new Set();
   main.querySelectorAll(TILT).forEach(el => {
-    if (seen.has(el) || el.closest('.stage-box') || el.closest('.faq')) return;
+    if (seen.has(el) || el.closest('.stage-box') || el.closest('.faq') || el.closest('.team-board')) return; // on ne penche pas ce qu'on doit viser du doigt
     for (const s of seen) if (s.contains(el)) return; // pas de carte inclinée dans une carte inclinée
     seen.add(el);
     el.classList.add('tilt');

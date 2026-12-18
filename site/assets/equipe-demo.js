@@ -41,11 +41,10 @@
   let texts = 214;                                          // textes écrits ce mois-ci (exemple)
   const GOAL = 2000;
   const STAR = '<svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C12.9 6.3 17.7 11.1 24 12 17.7 12.9 12.9 17.7 12 24 11.1 17.7 6.3 12.9 0 12 6.3 11.1 11.1 6.3 12 0Z"/></svg>';
-  const NOTES = ['Plus de lumière sur la photo', 'Pas ce produit aujourd’hui', 'Refais un texte plus court'];
-
+  
   board.classList.add('td');
   board.setAttribute('aria-label', 'Exemple : vous êtes le patron, publiez ou refusez les posts préparés par votre équipe');
-  board.innerHTML = `
+  board.innerHTML = `<div class="td-screen"><span class="td-notch"></span><div class="td-toast" aria-live="polite"></div>
     <div class="td-top">
       <div><p class="td-title">À valider aujourd'hui</p><p class="td-sub">Préparé par votre équipe</p></div>
       <div class="td-pill" aria-live="polite">${STAR}<b id="tdTeam">${team.toLocaleString('fr-FR')}</b><small>points de l'équipe</small></div>
@@ -53,7 +52,7 @@
     <div class="td-goal"><span>Objectif de l'équipe</span><b><span id="tdGoalTxt">${team.toLocaleString('fr-FR')}</span> / ${GOAL.toLocaleString('fr-FR')}</b><i><em id="tdBar" style="width:${(team / GOAL * 100).toFixed(1)}%"></em></i></div>
     <div class="td-members" id="tdMembers"></div>
     <div class="td-stack" id="tdStack"></div>
-    <div class="td-foot"><span>Textes écrits ce mois-ci : <b id="tdTexts">${texts}</b> sur 600</span><span>Exemple d'illustration</span></div>`;
+    <div class="td-foot"><span>Textes écrits ce mois-ci : <b id="tdTexts">${texts}</b> sur 600</span><span>Exemple d'illustration</span></div></div>`;
   const stack = board.querySelector('#tdStack'), members = board.querySelector('#tdMembers');
   const teamEl = board.querySelector('#tdTeam'), goalTxt = board.querySelector('#tdGoalTxt'), bar = board.querySelector('#tdBar');
   const pill = board.querySelector('.td-pill'), textsEl = board.querySelector('#tdTexts');
@@ -110,6 +109,13 @@
     }
   };
 
+  const toastEl = board.querySelector('.td-toast');
+  let toastT;
+  const toast = (tone, text) => {
+    toastEl.className = 'td-toast ' + tone; toastEl.textContent = text;
+    void toastEl.offsetWidth; toastEl.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2400);
+  };
   let round = [], cur = 0, busy = false, stats = { pub: 0, ref: [] };
   const makeRound = () => shuffle(RAYONS).slice(0, 3).map(R => {
     const p = pick(R.posts);
@@ -130,8 +136,9 @@
         </div>
         <span class="td-hint">À vous, patron : publiez ou refusez</span>
         <div class="td-refuse" aria-hidden="true">
-          <b>Un petit mot pour ${d.who} ?</b>
-          ${NOTES.map(n => `<button class="td-note" type="button" tabindex="-1">${n}</button>`).join('')}
+          <label class="td-flabel" for="tdNote${i}">Un petit mot pour ${d.who} (facultatif)</label>
+          <textarea class="td-field" id="tdNote${i}" rows="2" maxlength="300" placeholder="Ex. : Prends la photo avec plus de lumière" tabindex="-1"></textarea>
+          <button class="td-reject" type="button" tabindex="-1">Refuser ce post</button>
           <button class="td-cancel" type="button" tabindex="-1">Annuler</button>
         </div>
       </div>
@@ -142,10 +149,11 @@
         <span class="td-plus">pour ${d.who} et pour l'équipe</span>
       </div>
       <div class="td-face td-back td-back-no" aria-hidden="true">
-        <span class="td-ret"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-        <b>Post refusé. ${d.who} verra votre message.</b>
-        <q class="td-q"></q>
-        <span class="td-plus td-zero">Rien n'est publié</span>
+        <span class="td-seen">Ce que voit ${d.who} sur son téléphone</span>
+        <span class="td-thumb"><img src="${img(d.key)}" alt="" width="640" height="400"></span>
+        <b>Le patron a refusé ce post</b>
+        <span class="td-msg"></span>
+        <span class="td-redo">Refaire un post</span>
       </div>
     </div></article>`;
 
@@ -166,9 +174,9 @@
     stack.classList.remove('all-done');
     stack.querySelectorAll('.td-card').forEach((card, i) => {
       card.querySelector('.td-ok').addEventListener('click', () => publish(card, i));
-      card.querySelector('.td-no').addEventListener('click', () => { if (busy || i !== cur) return; card.classList.add('refusing'); card.querySelectorAll('.td-refuse button').forEach(b => b.tabIndex = 0); card.querySelector('.td-note').focus({ preventScroll: true }); });
-      card.querySelector('.td-cancel').addEventListener('click', () => { card.classList.remove('refusing'); card.querySelectorAll('.td-refuse button').forEach(b => b.tabIndex = -1); });
-      card.querySelectorAll('.td-note').forEach(b => b.addEventListener('click', () => refuse(card, i, b.textContent)));
+      card.querySelector('.td-no').addEventListener('click', () => { if (busy || i !== cur) return; card.classList.add('refusing'); card.querySelectorAll('.td-refuse button, .td-refuse textarea').forEach(b => b.tabIndex = 0); });
+      card.querySelector('.td-cancel').addEventListener('click', () => { card.classList.remove('refusing'); card.querySelectorAll('.td-refuse button, .td-refuse textarea').forEach(b => b.tabIndex = -1); });
+      card.querySelector('.td-reject').addEventListener('click', () => refuse(card, i, card.querySelector('.td-field').value.trim()));
     });
     stack.querySelector('.td-again').addEventListener('click', () => { round = makeRound(); render(); });
     stack.querySelector('.td-card').classList.add('front-now');
@@ -201,6 +209,7 @@
     card.classList.add('press');
     await wait(160);
     card.classList.add('flip', 'ok');
+    toast('green', `Publié ! Le post de ${d.who} est en ligne.`);
     await wait(700);
     const big = card.querySelector('.td-big');
     fly(big, mem, 6); fly(big, pill, 6, 0.12);
@@ -221,12 +230,15 @@
     if (busy || i !== cur) return;
     busy = true;
     const d = round[i], mem = members.querySelector(`.td-mem[data-i="${i}"]`);
-    card.querySelector('.td-q').textContent = note;
+    const msg = card.querySelector('.td-msg');
+    if (note) { msg.innerHTML = '<small>Son message</small>'; msg.appendChild(document.createTextNode(note)); msg.classList.add('has'); }
+    else msg.textContent = "Il n'a pas laissé de message.";
+    toast('orange', `Post refusé. ${d.who} verra votre message.`);
     card.classList.remove('refusing');
     card.classList.add('flip', 'no');
     stats.ref.push(d.who);
     mem.classList.add('back'); mem.querySelector('.td-mtag').textContent = 'À refaire';
-    await wait(1700);
+    await wait(2600);
     next(card, i);
   };
 
