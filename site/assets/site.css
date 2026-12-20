@@ -160,8 +160,14 @@ p{margin:0}
 .chip.net .ci{background:var(--g);color:#fff}
 .ex{position:absolute;left:6px;bottom:4px;font-size:12px;color:var(--ink-2);font-weight:500;opacity:0;transition:opacity .5s}
 .hearts{position:absolute;inset:0;pointer-events:none;z-index:23;overflow:visible}
-.fheart{position:absolute;width:22px;height:22px;color:var(--orange);animation:rise 2.4s cubic-bezier(.2,.6,.3,1) forwards}
-@keyframes rise{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:1;transform:translate(var(--dx1),-30px) scale(1)}100%{opacity:0;transform:translate(var(--dx2),-190px) scale(.8) rotate(var(--rot))}}
+.fheart{position:absolute;width:22px;height:22px;opacity:0;filter:drop-shadow(0 3px 5px rgba(120,40,30,.25));animation:rise 2.6s cubic-bezier(.25,.6,.35,1) forwards}
+@keyframes rise{0%{opacity:0;transform:translate(0,0) scale(.2)}
+  10%{opacity:1;transform:translate(var(--a),calc(var(--h) * -.1)) scale(1.15)}
+  40%{transform:translate(var(--b),calc(var(--h) * -.42)) scale(1) rotate(var(--r1))}
+  72%{opacity:.95;transform:translate(var(--c),calc(var(--h) * -.74)) scale(.95) rotate(var(--r2))}
+  100%{opacity:0;transform:translate(var(--d),calc(var(--h) * -1)) scale(.75)}}
+.bigheart{position:absolute;width:90px;height:90px;color:#fff;filter:drop-shadow(0 6px 18px rgba(0,0,0,.28));animation:bigheart 1.2s cubic-bezier(.3,1.5,.5,1) forwards}
+@keyframes bigheart{0%{opacity:0;transform:scale(.2)}25%{opacity:1;transform:scale(1.15)}40%{transform:scale(.95)}55%{transform:scale(1.05)}80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1) translateY(-10px)}}
 
 /* États de l'animation */
 .stage.lit .frame-empty{opacity:0}
@@ -182,7 +188,8 @@ p{margin:0}
 .stage.social .chip.view{transition-delay:.25s}
 .stage.social2 .chip.comment{opacity:1;transform:none}
 .stage.social .ex{opacity:1}
-.stage.social .s-actions .heart{color:var(--red);fill:var(--red);transform:scale(1.15)}
+.stage.social .s-actions .heart{color:var(--red);fill:var(--red);transform:scale(1.15);animation:heartpop .5s cubic-bezier(.3,1.8,.5,1)}
+@keyframes heartpop{0%{transform:scale(1)}40%{transform:scale(1.55)}100%{transform:scale(1.15)}}
 
 /* Bande de confiance */
 .trust{margin-top:30px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
