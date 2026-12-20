@@ -18,7 +18,6 @@ import type { StatsMap } from './stats';
 export type Route =
   /** openAt : ouvert par le rappel du jour, le choix Photo / Vidéo s'affiche tout de suite. */
   | { name: 'home'; openAt?: number }
-  | { name: 'fetes' }
   | { name: 'posts' }
   | { name: 'planning' }
   | { name: 'planDay'; day: string }
@@ -45,7 +44,7 @@ export type Route =
   | { name: 'teamMember'; id: string; code?: string }
   | { name: 'shopAdd' };
 
-export const TAB_ROUTES = ['home', 'planning', 'fetes', 'posts'] as const;
+export const TAB_ROUTES = ['home', 'planning', 'posts'] as const;
 
 interface AppState {
   ready: boolean;

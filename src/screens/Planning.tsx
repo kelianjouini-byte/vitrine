@@ -5,6 +5,8 @@ import { BackIcon, ChevronIcon } from '../components/icons';
 import { colors, fonts, glassSurface, radius } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
+import { MyDates } from '../components/MyDates';
+import { UpcomingDates } from '../components/UpcomingDates';
 import { buildWeek, dayKey, DAY_NAMES, postsOfDay, WEEK_GOAL, weekCount, weekday, weekLabel, weekStart, type PlanDay } from '../lib/planning';
 
 export const KIND_BADGE = {
@@ -58,6 +60,9 @@ export function Planning() {
         <Body soft size={15}>Vitrine n'y conseille rien : ce sont vos jours de repos.</Body>
         <ClosedDaysPicker value={closed} onChange={(next) => saveBusiness({ ...b, closedDays: next })} />
       </Card>
+
+      <MyDates />
+      <UpcomingDates />
     </ScrollView>
   );
 }
