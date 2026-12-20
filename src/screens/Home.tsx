@@ -14,14 +14,13 @@ import { ShopSwitcher } from '../components/ShopSwitcher';
 import { PhotoButton } from '../components/PhotoButton';
 import { MediaCard } from '../components/CreateChoice';
 import { Platform } from 'react-native';
-import { PeopleIcon, PersonIcon, SendIcon } from '../components/icons';
-import { namesList } from '../lib/team';
+import { PersonIcon, SendIcon } from '../components/icons';
 import { Bar, PointsPill } from '../components/PointsScene';
 import { frNumber, levelOf, postsLeft } from '../lib/points';
 import { DecorScroll, SeasonDecor, useSeason } from '../components/SeasonDecor';
 
 export function Home({ open = false }: { open?: boolean } = {}) {
-  const { business, posts, connections, go, billing, team, isPatron } = useApp();
+  const { business, posts, connections, go, billing, team, isPatron, teamTab } = useApp();
   const trialLeft = isPatron && billing?.access === 'trial' && !isLiveStatus(billing.subscription?.status) ? daysLeft(billing.trialEndsAt) : null;
   const b = business!;
   // Prochaine fête ou prochain jour férié, le plus proche des deux.
@@ -148,7 +147,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
       </View>
 
       {/* Patron : les posts préparés par l'équipe attendent son accord. */}
-      {pending > 0 && (
+      {pending > 0 && !teamTab && (
         <Card onPress={() => go({ name: 'review' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: 'rgba(252,239,217,0.85)', borderColor: 'rgba(242,182,109,0.6)' }}>
           <IconTile size={44} tone="orange"><PersonIcon size={22} color={colors.orangeText} /></IconTile>
           <View style={{ flex: 1 }}>
@@ -156,18 +155,6 @@ export function Home({ open = false }: { open?: boolean } = {}) {
             <Body soft size={15}>Préparé{pending > 1 ? 's' : ''} par votre équipe</Body>
           </View>
           <Text style={{ color: colors.orangeText, fontWeight: '700', fontSize: 16, fontFamily: fonts.body }}>Voir</Text>
-        </Card>
-      )}
-
-      {/* Patron de plusieurs boutiques : tous ses employés et ce qu'ils proposent, boutique par boutique. */}
-      {isPatron && (team?.shops.length ?? 0) > 1 && (
-        <Card onPress={() => go({ name: 'team' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <IconTile size={44}><PeopleIcon size={22} color={colors.green} /></IconTile>
-          <View style={{ flex: 1 }}>
-            <Body style={{ fontWeight: '700' }}>Mes employés</Body>
-            <Body soft size={15}>{`Toutes mes boutiques : ${namesList((team?.shops ?? []).map((s) => s.city || s.businessName))}`}</Body>
-          </View>
-          <Chevron />
         </Card>
       )}
 
@@ -194,7 +181,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
       )}
 
       {/* Rien n'est connecté : sans Instagram ni Facebook, Vitrine ne peut rien publier. C'est donc la 1re chose à faire. */}
-      {isPatron && connected === 0 && (
+      {isPatron && connected === 0 && (team?.shops.length ?? 0) < 2 && (
         <Card style={{ gap: 12, backgroundColor: 'rgba(252,239,217,0.9)', borderColor: colors.orange, borderWidth: 1.5 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <IconTile size={48} tone="orange"><LinkIcon size={24} color={colors.orangeText} /></IconTile>

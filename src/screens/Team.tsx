@@ -25,11 +25,11 @@ function useTeamList() {
   return { list, error, reload, setList };
 }
 
-function Header({ title }: { title: string }) {
+function Header({ title, noBack }: { title: string; noBack?: boolean }) {
   const { back } = useApp();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <BackButton onPress={back} />
+      {noBack ? null : <BackButton onPress={back} />}
       <Title size={26} style={{ flex: 1 }}>{title}</Title>
     </View>
   );
@@ -52,7 +52,7 @@ function PersonRow({ name, sub, right, onPress, first }: { name: string; sub: st
 
 /** Réglages › Mon équipe : les patrons, les employés (avec « Publie seul »), et le bouton pour ajouter. */
 export function Team() {
-  const { go, team, refreshTeam } = useApp();
+  const { go, team, refreshTeam, teamTab } = useApp();
   const shops = team?.shops ?? [];
   const { list, error, reload, setList } = useTeamList();
   const [saving, setSaving] = useState<string | null>(null);
@@ -60,8 +60,8 @@ export function Team() {
   // Plusieurs boutiques : les posts proposés par les employés, rangés sous leur boutique.
   const [pending, setPending] = useState<PendingPost[] | null>(null);
   useEffect(() => {
-    if (shops.length > 1) pendingPosts().then(setPending).catch(() => setPending([]));
-  }, [shops.length]);
+    pendingPosts().then(setPending).catch(() => setPending([]));
+  }, []);
   // En quittant l'équipe, l'accueil se remet à jour (nombre de personnes, posts à valider).
   useEffect(() => () => { refreshTeam(); }, [refreshTeam]);
 
@@ -89,6 +89,26 @@ export function Team() {
   const minutes = month.published * 20;
   const goal = team?.points?.goal ?? null;
   const many = shops.length > 1;
+  // Les posts proposés par les employés, à valider : photo, prénom et début du texte. « Voir » ouvre la validation.
+  const waitingCard = (waiting: PendingPost[]) => (waiting.length ? (
+                    <Card onPress={() => go({ name: 'review' })} style={{ gap: 8, backgroundColor: 'rgba(252,239,217,0.85)', borderColor: 'rgba(242,182,109,0.6)' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <Body style={{ fontWeight: '700', flex: 1 }}>{waiting.length > 1 ? `${waiting.length} posts proposés à valider` : '1 post proposé à valider'}</Body>
+                        <Text style={{ color: colors.orangeText, fontWeight: '700', fontSize: 16, fontFamily: fonts.body }}>Voir</Text>
+                      </View>
+                      {waiting.slice(0, 3).map((p) => (
+                        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          {p.mediaUrls[0] && p.mediaType !== 'video'
+                            ? <Image source={{ uri: p.mediaUrls[0] }} style={{ width: 44, height: 52, borderRadius: 10, backgroundColor: colors.greenSoft }} />
+                            : <View style={{ width: 44, height: 52, borderRadius: 10, backgroundColor: colors.greenSoft }} />}
+                          <Body size={15} style={{ flex: 1 }}>
+                            <Text style={{ fontWeight: '700' }}>{p.by} : </Text>
+                            {(p.caption || (p.kind === 'story' ? 'Une story' : 'Un Reel')).split('\n')[0].slice(0, 70)}
+                          </Body>
+                        </View>
+                      ))}
+                    </Card>
+  ) : null);
   // Une ligne d'employé : niveau, posts préparés et publiés ce mois, et l'interrupteur « Publie seul ».
   const employeeRow = (m: TeamMember, first: boolean) => (
                 <PersonRow
@@ -118,7 +138,7 @@ export function Team() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 48 }}>
-      <Header title={shops.length > 1 ? 'Mes employés' : 'Mon équipe'} />
+      <Header title={teamTab ? 'Mes employés' : 'Mon équipe'} noBack={teamTab} />
       <Body soft>{shops.length > 1 ? 'Boutique par boutique : vos employés, et les posts qu\'ils vous proposent.' : 'Vos employés préparent les posts. Un patron les valide avant qu\'ils partent sur Instagram et Facebook.'}</Body>
 
       {error && <Notice tone="red" title="L'équipe n'a pas pu être chargée" text={error} />}
@@ -139,25 +159,7 @@ export function Team() {
                     <IconTile size={36}><StoreIcon size={18} color={colors.green} /></IconTile>
                     <Text style={{ flex: 1, fontFamily: fonts.title, fontSize: 21, fontWeight: '600', color: colors.text }}>{shop.city || shop.businessName}</Text>
                   </View>
-                  {waiting.length > 0 && (
-                    <Card onPress={() => go({ name: 'review' })} style={{ gap: 8, backgroundColor: 'rgba(252,239,217,0.85)', borderColor: 'rgba(242,182,109,0.6)' }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Body style={{ fontWeight: '700', flex: 1 }}>{waiting.length > 1 ? `${waiting.length} posts proposés à valider` : '1 post proposé à valider'}</Body>
-                        <Text style={{ color: colors.orangeText, fontWeight: '700', fontSize: 16, fontFamily: fonts.body }}>Voir</Text>
-                      </View>
-                      {waiting.slice(0, 3).map((p) => (
-                        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          {p.mediaUrls[0] && p.mediaType !== 'video'
-                            ? <Image source={{ uri: p.mediaUrls[0] }} style={{ width: 44, height: 52, borderRadius: 10, backgroundColor: colors.greenSoft }} />
-                            : <View style={{ width: 44, height: 52, borderRadius: 10, backgroundColor: colors.greenSoft }} />}
-                          <Body size={15} style={{ flex: 1 }}>
-                            <Text style={{ fontWeight: '700' }}>{p.by} : </Text>
-                            {(p.caption || (p.kind === 'story' ? 'Une story' : 'Un Reel')).split('\n')[0].slice(0, 70)}
-                          </Body>
-                        </View>
-                      ))}
-                    </Card>
-                  )}
+                  {waitingCard(waiting)}
                   {here.length
                     ? <Card style={{ paddingVertical: 4 }}>{here.map((m, i) => employeeRow(m, i === 0))}</Card>
                     : <Card><Body soft>Pas encore d'employé dans cette boutique.</Body></Card>}
@@ -205,6 +207,7 @@ export function Team() {
 
           {!many && (
             <>
+              {waitingCard(pending ?? [])}
               <Label>Employés</Label>
               {employees.length ? (
                 <Card style={{ paddingVertical: 4 }}>{employees.map((m, i) => employeeRow(m, i === 0))}</Card>

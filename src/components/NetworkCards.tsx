@@ -47,7 +47,11 @@ function usedByFrom(url: string): string {
   try { return m ? decodeURIComponent(m.replace(/\+/g, ' ')) : ''; } catch { return ''; }
 }
 
-export function NetworkCards() {
+/**
+ * onDone : « C'est bon » après la connexion (ex. revenir à l'accueil).
+ * onAvailability : dit si la connexion Meta est possible sur ce serveur (sinon l'écran ne doit pas bloquer).
+ */
+export function NetworkCards({ onDone, onAvailability }: { onDone?: () => void; onAvailability?: (ready: boolean) => void } = {}) {
   const { connections, refreshConnections, business, team } = useApp();
   // Plusieurs boutiques : on écrit partout laquelle on connecte (« votre boutique d'Aubagne »).
   const many = (team?.shops.length ?? 0) > 1 && Boolean(business?.city);
@@ -71,7 +75,7 @@ export function NetworkCards() {
   useEffect(() => {
     if (!isBackendConfigured) return;
     let alive = true;
-    metaConfigured().then((ok) => alive && setReady(ok));
+    metaConfigured().then((ok) => { if (alive) { setReady(ok); onAvailability?.(ok); } });
     // Version web : on revient de la page Facebook avec le résultat dans l'adresse.
     const back = takeMetaReturn();
     if (back) handleResult(back).catch(() => {});
@@ -198,7 +202,7 @@ export function NetworkCards() {
             </View>
           ) : null}
         </Card>
-        <Button title="C'est bon" onPress={() => setConfirm(false)} />
+        <Button title="C'est bon" onPress={() => { setConfirm(false); onDone?.(); }} />
         <Button title="Ce n'est pas la bonne Page" kind="ghost" onPress={() => { setConfirm(false); setTutorial(true); }} />
         <MetaTutorial visible={tutorial} hint={many ? hint : undefined} onClose={() => setTutorial(false)} onGo={() => { setTutorial(false); connect(); }} />
       </View>
