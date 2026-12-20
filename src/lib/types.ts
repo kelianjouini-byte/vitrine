@@ -109,6 +109,9 @@ export interface Post {
   scheduledFor?: string | null;
   /** Chemins des photos sur le serveur, gardés pour publier plus tard un post préparé à l'avance. */
   imagePaths?: string[];
+  /** Reel préparé à l'avance : la vidéo (texte et musique dedans) et son image, déjà sur le serveur. */
+  videoPath?: string;
+  coverPath?: string | null;
   /** Clé anti-doublon de la publication (un post préparé n'est publié qu'une fois). */
   idempotencyKey?: string;
   publications: PublicationResult[];

@@ -8,7 +8,7 @@ import { useApp } from '../lib/store';
 import { upcomingEvents, upcomingHolidays } from '../lib/events';
 import { HolidayCard } from '../components/HolidayCard';
 import { isBackendConfigured } from '../lib/config';
-import { FriendlyError, NotConfiguredError, publishPost, submitPost } from '../lib/api';
+import { approvePost, FriendlyError, NotConfiguredError, publishPost, publishReel, submitPost } from '../lib/api';
 import { unlockSounds } from '../lib/sfx';
 import { notificationsSupported } from '../lib/notifications';
 import { announceDate, buildWeek, dayKey, dayLabel, DAY_NAMES, holidayAnswer, holidayNote, parseDayKey, postsOfDay, statusAfterPublish, weekday, weekStart, type DayKind } from '../lib/planning';
@@ -62,8 +62,17 @@ export function PlanDay({ day: key }: { day: string }) {
     let publications: PublicationResult[];
     try {
       if (!isBackendConfigured) throw new NotConfiguredError('meta');
-      if (!p.imagePaths?.length) throw new FriendlyError("Les photos de ce post ne sont plus disponibles. Préparez-le à nouveau.");
-      publications = await publishPost({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, imagePaths: p.imagePaths, idempotencyKey: p.idempotencyKey ?? Crypto.randomUUID() });
+      const key = p.idempotencyKey ?? Crypto.randomUUID();
+      if (p.reviewState === 'approved') {
+        // Post d'un employé programmé par le patron : ses photos (ou sa vidéo) sont déjà sur le serveur.
+        publications = (await approvePost(p.id, p.caption)).publications;
+      } else if (p.mediaType === 'video') {
+        if (!p.videoPath) throw new FriendlyError("La vidéo de ce Reel n'est plus disponible. Préparez-le à nouveau.");
+        publications = await publishReel({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, videoPath: p.videoPath, coverPath: p.coverPath ?? null, idempotencyKey: key });
+      } else {
+        if (!p.imagePaths?.length) throw new FriendlyError("Les photos de ce post ne sont plus disponibles. Préparez-le à nouveau.");
+        publications = await publishPost({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, imagePaths: p.imagePaths, idempotencyKey: key });
+      }
     } catch (e) {
       const notConfigured = e instanceof NotConfiguredError;
       publications = p.platforms.map((platform) => ({
@@ -95,6 +104,8 @@ export function PlanDay({ day: key }: { day: string }) {
   );
 
   const dayName = isToday ? "aujourd'hui" : DAY_NAMES[weekday(date)].toLowerCase();
+  const reel = ready?.mediaType === 'video';
+  const what = reel ? 'votre Reel' : 'votre post';
   const honest = (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       <ClockIcon size={20} color={colors.green} />
@@ -103,7 +114,7 @@ export function PlanDay({ day: key }: { day: string }) {
           ? "C'est le jour : il ne reste qu'à appuyer sur « Publier maintenant »."
           : notificationsSupported
             ? `${when}, Vitrine vous enverra un rappel. Vous n'aurez qu'à appuyer sur « Publier ».`
-            : `Ouvrez Vitrine ${dayName} : votre post vous attendra sur l'accueil. Vous n'aurez qu'à appuyer sur « Publier ».`}
+            : `Ouvrez Vitrine ${dayName} : ${what} vous attendra sur l'accueil. Vous n'aurez qu'à appuyer sur « Publier ».`}
       </Body>
     </View>
   );
@@ -127,7 +138,7 @@ export function PlanDay({ day: key }: { day: string }) {
         {header}
         <Card style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Badge text="Post" tone="green" />
+            <Badge text={reel ? 'Reel' : 'Post'} tone="green" />
             <Badge text="Programmé" tone="green" />
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -143,7 +154,7 @@ export function PlanDay({ day: key }: { day: string }) {
         {notConnected ? (
           <>
             <Notice tone="orange" title="Instagram et Facebook ne sont pas encore connectés"
-              text={isToday ? 'Connectez-les, puis revenez ici pour publier. Votre post reste programmé en attendant.' : 'Connectez-les avant le jour prévu : votre post reste programmé en attendant.'} />
+              text={isToday ? `Connectez-les, puis revenez ici pour publier. ${reel ? 'Votre Reel' : 'Votre post'} reste programmé en attendant.` : `Connectez-les avant le jour prévu : ${what} reste programmé en attendant.`} />
             <Button title="Connecter mes réseaux" onPress={() => go({ name: 'settings' })} style={{ minHeight: 64 }} />
           </>
         ) : (

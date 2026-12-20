@@ -209,7 +209,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const remote = await fetchRemotePosts(shopRef.current?.id);
     if (!remote.length) return;
     setPosts((list) => {
-      const next = mergePosts(list, remote);
+      // Un patron reçoit aussi les posts d'employés qu'il a programmés (un employé, non : c'est le patron qui publie).
+      const next = mergePosts(list, remote, { patron: !teamRef.current || isPatronRole(teamRef.current.role) });
       save(k('posts'), next);
       return next;
     });

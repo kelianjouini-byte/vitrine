@@ -247,6 +247,12 @@ export function reminderDate(key: string, hour: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour, 0);
 }
 
+/** Heure prévue d'un post programmé : l'heure du rappel ; aujourd'hui, si elle est passée, tout de suite. */
+export function scheduledTime(key: string, hour: number, now = new Date()): Date {
+  const when = reminderDate(key, hour);
+  return key === dayKey(now) && when < now ? now : when;
+}
+
 export interface PlanReminder {
   date: Date;
   title: string;

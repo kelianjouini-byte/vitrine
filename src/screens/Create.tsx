@@ -3,7 +3,7 @@ import { unlockSounds } from '../lib/sfx';
 import { ActivityIndicator, Image, Platform as RNPlatform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { Body, Button, Chip, Field, Notice, PlatformPicker, defaultPlatforms, unconnectedPlatforms, Title, BackButton } from '../components/ui';
-import { CameraIcon, CheckIcon, ClockIcon, CropIcon, ImageIcon, PencilIcon, RefreshIcon, SparkIcon, TrashIcon, SendIcon } from '../components/icons';
+import { CameraIcon, CheckIcon, CropIcon, ImageIcon, PencilIcon, RefreshIcon, SparkIcon, TrashIcon, SendIcon } from '../components/icons';
 import { colors, fonts, glassSurface, radius } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { upcomingEvents } from '../lib/events';
@@ -20,7 +20,8 @@ import type { GeneratedPost, Platform, Post, PostIdea, PublicationResult, Tone }
 import { DEFAULT_TONE, toneLabel, TONES } from '../lib/business';
 import { AiTextsLeft, AiLimitNotice } from '../components/AiTexts';
 import type { AiTexts } from '../lib/billing';
-import { DAY_NAMES, dayKey, dayLabel, parseDayKey, reminderDate, statusAfterPublish, weekday } from '../lib/planning';
+import { DAY_NAMES, dayKey, dayLabel, parseDayKey, scheduledTime, statusAfterPublish, weekday } from '../lib/planning';
+import { SchedulePicker } from '../components/SchedulePicker';
 
 type Phase = 'pick' | 'photos' | 'crop' | 'generating' | 'preview' | 'publishing';
 
@@ -409,11 +410,10 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
       return;
     }
     // Aujourd'hui : l'heure du rappel est peut-être passée, le post est simplement prêt.
-    const when = reminderDate(day, prefs.hour);
     upsertPost(buildPost(tags, {
       status: 'scheduled',
       publications: [],
-      scheduledFor: (day === dayKey(new Date()) && when < new Date() ? new Date() : when).toISOString(),
+      scheduledFor: scheduledTime(day, prefs.hour).toISOString(),
       imagePaths,
       idempotencyKey: idempotencyKey.current,
     }));
@@ -422,15 +422,6 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
     else if (then === 'day') { go({ name: 'planning' }); go({ name: 'planDay', day }); }
     else back(); // retour au jour du planning, qui montre le post prévu
   }
-
-  // « Programmer » : les 7 prochains jours, aujourd'hui compris.
-  const [scheduling, setScheduling] = useState(false);
-  const [scheduleDay, setScheduleDay] = useState<string | null>(null);
-  const nextDays = useMemo(() => Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    return d;
-  }), []);
 
   // ------------------------------------------------------------------ rendu
 
@@ -659,22 +650,7 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
       ) : canPublish ? (
         <>
           <Button title={alsoStory ? 'Publier le post et la story' : 'Publier maintenant'} disabled={blocked} onPress={publish} style={{ minHeight: 64 }} />
-          {!alsoStory && (scheduling ? (
-            <View style={{ gap: 10 }}>
-              <Body style={{ fontWeight: '700' }}>Quel jour le publier ?</Body>
-              <Body soft size={15}>{`Ce jour-là, à ${prefs.hour} h, Vitrine vous le rappelle. Un appui sur « Publier » et c'est parti.`}</Body>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {nextDays.map((d, i) => {
-                  const k = dayKey(d);
-                  return <Chip key={k} label={i === 0 ? "Aujourd'hui" : i === 1 ? 'Demain' : `${DAY_NAMES[weekday(d)]} ${d.getDate()}`} selected={scheduleDay === k} onPress={() => setScheduleDay(k)} />;
-                })}
-              </View>
-              <Button title={scheduleDay ? `Programmer pour ${dayLabel(parseDayKey(scheduleDay)).toLowerCase()}` : 'Choisissez un jour'} icon={<CheckIcon size={20} />} disabled={!scheduleDay} loading={busy} onPress={() => keepForLater(scheduleDay!, 'day')} />
-              <Button title="Annuler" kind="ghost" onPress={() => { setScheduling(false); setScheduleDay(null); }} />
-            </View>
-          ) : (
-            <Button title="Programmer" kind="secondary" icon={<ClockIcon size={20} color={colors.green} />} onPress={() => setScheduling(true)} />
-          ))}
+          {!alsoStory && <SchedulePicker hour={prefs.hour} busy={busy} onSchedule={(day) => keepForLater(day, 'day')} />}
         </>
       ) : (
         <>

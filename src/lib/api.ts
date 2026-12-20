@@ -274,7 +274,7 @@ export async function fetchRemotePosts(shopId?: string): Promise<RemotePost[]> {
   if (!supabase || !(await currentUserId())) return [];
   let query = supabase
     .from('posts')
-    .select('id, status, kind, media_type, instagram_caption, hashtags, image_url, image_urls, created_at, published_at, review_state, review_note, post_publications(platform, status, platform_post_url, error_message, published_at)');
+    .select('id, status, kind, media_type, instagram_caption, hashtags, platforms, image_url, image_urls, created_at, published_at, scheduled_at, review_state, review_note, post_publications(platform, status, platform_post_url, error_message, published_at)');
   // Plusieurs boutiques : seulement l'historique de la boutique ouverte.
   if (shopId) query = query.eq('business_id', shopId);
   const { data, error } = await query.order('created_at', { ascending: false }).limit(200);
@@ -292,6 +292,8 @@ export async function fetchRemotePosts(shopId?: string): Promise<RemotePost[]> {
     image_urls: r.image_urls,
     created_at: r.created_at,
     published_at: r.published_at,
+    scheduled_at: r.scheduled_at ?? null,
+    platforms: Array.isArray(r.platforms) ? r.platforms : null,
     review_state: r.review_state ?? null,
     review_note: r.review_note ?? null,
     publications: (r.post_publications ?? []) as RemotePost['publications'],
@@ -841,6 +843,12 @@ export async function stopTeamGoal(): Promise<void> {
 
 export async function setTeamNote(note: string): Promise<void> {
   await callFunction('team', { action: 'set_note', note });
+}
+
+/** Le patron programme le post d'un employé pour un jour (rien n'est publié maintenant ; +50 points pour l'employé). */
+export async function schedulePendingPost(postId: string, caption: string | undefined, scheduledAt: string): Promise<{ points: ApprovePoints | null; imageUrl: string | null; photoCount: number }> {
+  const res = await callFunction<{ points?: ApprovePoints | null; imageUrl?: string | null; photoCount?: number }>('team', { action: 'schedule', post_id: postId, caption, scheduled_at: scheduledAt });
+  return { points: res.points ?? null, imageUrl: res.imageUrl ?? null, photoCount: res.photoCount ?? 1 };
 }
 
 export async function rejectPost(postId: string, note: string): Promise<void> {
