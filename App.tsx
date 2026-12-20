@@ -3,11 +3,11 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppProvider, TAB_ROUTES, useApp } from './src/lib/store';
+import { AppProvider, TAB_ROUTES, TEAM_TAB, useApp } from './src/lib/store';
 import { colors, fonts, glassSurface } from './src/lib/theme';
 import { GlassBackground } from './src/components/GlassBackground';
 import { useSeason } from './src/components/SeasonDecor';
-import { GridIcon, HomeIcon, LogoMark, PlanningIcon, SendIcon } from './src/components/icons';
+import { GridIcon, HomeIcon, LogoMark, PeopleIcon, PlanningIcon, SendIcon } from './src/components/icons';
 import { Onboarding } from './src/screens/Onboarding';
 import { Home } from './src/screens/Home';
 import { Create } from './src/screens/Create';
@@ -30,6 +30,7 @@ import { Referral } from './src/screens/Referral';
 import { Review } from './src/screens/Review';
 import { Team, TeamAdd, TeamGoalScreen, TeamMemberScreen } from './src/screens/Team';
 import { ShopAdd } from './src/screens/ShopAdd';
+import { Connect } from './src/screens/Connect';
 import { EmployeePaused } from './src/screens/EmployeePaused';
 
 // Polices de la marque (Fraunces pour les titres, Inter pour le texte). Chargées ici, et pas dans index.html,
@@ -57,7 +58,7 @@ export default function App() {
 }
 
 function Root() {
-  const { ready, business, route, billing, isPatron, canPublish } = useApp();
+  const { ready, business, route, billing, isPatron, canPublish, teamTab } = useApp();
   // Un employé qui envoie ses posts au patron a « Mes envois » à la place de « Mes posts ».
   const sendsToPatron = !isPatron && !canPublish;
   const insets = useSafeAreaInsets();
@@ -86,7 +87,7 @@ function Root() {
     );
   }
 
-  const isTab = (TAB_ROUTES as readonly string[]).includes(route.name);
+  const isTab = (TAB_ROUTES as readonly string[]).includes(route.name) || (route.name === TEAM_TAB && teamTab);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <GlassBackground tint={season?.season.blobs} />
@@ -112,6 +113,7 @@ function Root() {
         {route.name === 'teamAdd' && <TeamAdd initialRole={route.role} />}
         {route.name === 'teamMember' && <TeamMemberScreen key={route.id} id={route.id} code={route.code} />}
         {route.name === 'shopAdd' && <ShopAdd />}
+        {route.name === 'connect' && <Connect justAdded={route.justAdded} />}
         {route.name === 'teamGoal' && <TeamGoalScreen />}
       </View>
       {isTab && <TabBar />}
@@ -130,13 +132,16 @@ function Splash() {
 }
 
 function TabBar() {
-  const { route, go, isPatron, canPublish } = useApp();
+  const { route, go, isPatron, canPublish, teamTab, team } = useApp();
   const sendsToPatron = !isPatron && !canPublish;
+  // Posts proposés par les employés : pastille rouge sur l'onglet « Mes employés ».
+  const waiting = teamTab ? team?.pending ?? 0 : 0;
   const insets = useSafeAreaInsets();
   const tabs = [
     { name: 'home' as const, label: 'Accueil', Icon: HomeIcon },
     { name: 'planning' as const, label: 'Planning', Icon: PlanningIcon },
     sendsToPatron ? { name: 'posts' as const, label: 'Mes envois', Icon: SendIcon } : { name: 'posts' as const, label: 'Mes posts', Icon: GridIcon },
+    ...(teamTab ? [{ name: 'team' as const, label: 'Employés', Icon: PeopleIcon }] : []),
   ];
   return (
     // Barre d'onglets « flottante » en verre, posée au-dessus du fond.
@@ -147,7 +152,14 @@ function TabBar() {
           const c = active ? colors.green : colors.textSoft;
           return (
             <Pressable key={name} onPress={() => go({ name })} accessibilityRole="tab" accessibilityState={{ selected: active }} style={{ flex: 1, alignItems: 'center', gap: 4, minHeight: 52, justifyContent: 'center' }}>
-              <Icon color={c} size={26} />
+              <View>
+                <Icon color={c} size={26} />
+                {name === 'team' && waiting > 0 && (
+                  <View accessibilityLabel={`${waiting} à valider`} style={{ position: 'absolute', top: -6, right: -12, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: '#D93B30', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800', fontFamily: fonts.body }}>{waiting > 9 ? '9+' : waiting}</Text>
+                  </View>
+                )}
+              </View>
               <Text style={{ color: c, fontSize: 13, fontWeight: active ? '700' : '500', fontFamily: fonts.body }}>{label}</Text>
             </Pressable>
           );

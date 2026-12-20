@@ -418,7 +418,7 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
       idempotencyKey: idempotencyKey.current,
     }));
     setBusy(false);
-    if (then === 'settings') go({ name: 'settings' });
+    if (then === 'settings') go({ name: 'connect' });
     else if (then === 'day') { go({ name: 'planning' }); go({ name: 'planDay', day }); }
     else back(); // retour au jour du planning, qui montre le post prévu
   }

@@ -47,8 +47,11 @@ export function ShopAdd() {
       const shop = await addShop({ businessName: name.trim(), businessType: trade.businessType ?? 'autre', trade: trade.trade, city: city.trim(), postalCode: postalCode.trim() });
       await refreshTeam();
       await refreshBilling();
-      back();
-      if (shop.id) await switchShop(shop.id);
+      // On ouvre la nouvelle boutique, puis on propose tout de suite de connecter SES comptes Instagram et Facebook.
+      if (shop.id) {
+        await switchShop(shop.id);
+        go({ name: 'connect', justAdded: true });
+      } else back();
     } catch (e) {
       setError(e instanceof NotConfiguredError ? "L'ajout de boutiques n'est pas encore activé sur le serveur." : e instanceof FriendlyError ? e.message : 'Réessayez dans un instant.');
     } finally {

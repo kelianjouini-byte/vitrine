@@ -20,7 +20,7 @@ import { frNumber, levelOf, postsLeft } from '../lib/points';
 import { DecorScroll, SeasonDecor, useSeason } from '../components/SeasonDecor';
 
 export function Home({ open = false }: { open?: boolean } = {}) {
-  const { business, posts, connections, go, billing, team, isPatron } = useApp();
+  const { business, posts, connections, go, billing, team, isPatron, teamTab } = useApp();
   const trialLeft = isPatron && billing?.access === 'trial' && !isLiveStatus(billing.subscription?.status) ? daysLeft(billing.trialEndsAt) : null;
   const b = business!;
   // Prochaine fête ou prochain jour férié, le plus proche des deux.
@@ -164,7 +164,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
       </View>
 
       {/* Patron : les posts préparés par l'équipe attendent son accord. */}
-      {pending > 0 && (
+      {pending > 0 && !teamTab && (
         <Card onPress={() => go({ name: 'review' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: 'rgba(252,239,217,0.85)', borderColor: 'rgba(242,182,109,0.6)' }}>
           <IconTile size={44} tone="orange"><PersonIcon size={22} color={colors.orangeText} /></IconTile>
           <View style={{ flex: 1 }}>
@@ -198,7 +198,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
       )}
 
       {/* Rien n'est connecté : sans Instagram ni Facebook, Vitrine ne peut rien publier. C'est donc la 1re chose à faire. */}
-      {isPatron && connected === 0 && (
+      {isPatron && connected === 0 && (team?.shops.length ?? 0) < 2 && (
         <Card style={{ gap: 12, backgroundColor: 'rgba(252,239,217,0.9)', borderColor: colors.orange, borderWidth: 1.5 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             {!compact && <IconTile size={48} tone="orange"><LinkIcon size={24} color={colors.orangeText} /></IconTile>}
@@ -207,7 +207,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
               <Body size={15}>{compact ? 'Connectez Instagram et Facebook pour pouvoir publier.' : 'Connectez Instagram et Facebook. Sans eux, Vitrine ne peut rien publier pour vous.'}</Body>
             </View>
           </View>
-          <Button title="Connecter mes réseaux" onPress={() => go({ name: 'settings' })} style={{ minHeight: 52 }} />
+          <Button title="Connecter mes réseaux" onPress={() => go({ name: 'connect' })} style={{ minHeight: 52 }} />
         </Card>
       )}
 

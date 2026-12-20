@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { BackButton, Body, Button, Card, Chevron, Chip, Field, IconTile, Label, Notice, Title } from '../components/ui';
-import { PersonIcon, PlusIcon } from '../components/icons';
+import { PersonIcon, PlusIcon, StoreIcon } from '../components/icons';
 import { colors, fonts } from '../lib/theme';
 import { useApp } from '../lib/store';
-import { addTeamMember, FriendlyError, newTeamCode, NotConfiguredError, removeTeamMember, setTeamGoal, setTeamNote, stopTeamGoal, teamMembers, updateTeamMember } from '../lib/api';
+import { addTeamMember, FriendlyError, newTeamCode, NotConfiguredError, pendingPosts, removeTeamMember, setTeamGoal, setTeamNote, stopTeamGoal, teamMembers, updateTeamMember } from '../lib/api';
 import { Bar } from '../components/PointsScene';
 import { frNumber, GOAL_CHOICES, levelOf, MAX_SENT_PER_DAY, POINTS, postsLeft } from '../lib/points';
-import { shopsLabel, type TeamList, type TeamMember } from '../lib/team';
+import { shopsLabel, type PendingPost, type TeamList, type TeamMember } from '../lib/team';
 import type { Business } from '../lib/types';
 
 const errorText = (e: unknown) =>
@@ -25,11 +25,11 @@ function useTeamList() {
   return { list, error, reload, setList };
 }
 
-function Header({ title }: { title: string }) {
+function Header({ title, noBack }: { title: string; noBack?: boolean }) {
   const { back } = useApp();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <BackButton onPress={back} />
+      {noBack ? null : <BackButton onPress={back} />}
       <Title size={26} style={{ flex: 1 }}>{title}</Title>
     </View>
   );
@@ -52,11 +52,16 @@ function PersonRow({ name, sub, right, onPress, first }: { name: string; sub: st
 
 /** Réglages › Mon équipe : les patrons, les employés (avec « Publie seul »), et le bouton pour ajouter. */
 export function Team() {
-  const { go, team, refreshTeam } = useApp();
+  const { go, team, refreshTeam, teamTab } = useApp();
   const shops = team?.shops ?? [];
   const { list, error, reload, setList } = useTeamList();
   const [saving, setSaving] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
+  // Plusieurs boutiques : les posts proposés par les employés, rangés sous leur boutique.
+  const [pending, setPending] = useState<PendingPost[] | null>(null);
+  useEffect(() => {
+    pendingPosts().then(setPending).catch(() => setPending([]));
+  }, []);
   // En quittant l'équipe, l'accueil se remet à jour (nombre de personnes, posts à valider).
   useEffect(() => () => { refreshTeam(); }, [refreshTeam]);
 
@@ -83,11 +88,58 @@ export function Team() {
   // Temps gagné : environ 20 minutes par post publié (photo, texte, publication), à la louche et dit comme tel.
   const minutes = month.published * 20;
   const goal = team?.points?.goal ?? null;
+  const many = shops.length > 1;
+  // Les posts proposés par les employés, à valider : photo, prénom et début du texte. « Voir » ouvre la validation.
+  const waitingCard = (waiting: PendingPost[]) => (waiting.length ? (
+                    <Card onPress={() => go({ name: 'review' })} style={{ gap: 8, backgroundColor: 'rgba(252,239,217,0.85)', borderColor: 'rgba(242,182,109,0.6)' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <Body style={{ fontWeight: '700', flex: 1 }}>{waiting.length > 1 ? `${waiting.length} posts proposés à valider` : '1 post proposé à valider'}</Body>
+                        <Text style={{ color: colors.orangeText, fontWeight: '700', fontSize: 16, fontFamily: fonts.body }}>Voir</Text>
+                      </View>
+                      {waiting.slice(0, 3).map((p) => (
+                        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          {p.mediaUrls[0] && p.mediaType !== 'video'
+                            ? <Image source={{ uri: p.mediaUrls[0] }} style={{ width: 44, height: 52, borderRadius: 10, backgroundColor: colors.greenSoft }} />
+                            : <View style={{ width: 44, height: 52, borderRadius: 10, backgroundColor: colors.greenSoft }} />}
+                          <Body size={15} style={{ flex: 1 }}>
+                            <Text style={{ fontWeight: '700' }}>{p.by} : </Text>
+                            {(p.caption || (p.kind === 'story' ? 'Une story' : 'Un Reel')).split('\n')[0].slice(0, 70)}
+                          </Body>
+                        </View>
+                      ))}
+                    </Card>
+  ) : null);
+  // Une ligne d'employé : niveau, posts préparés et publiés ce mois, et l'interrupteur « Publie seul ».
+  const employeeRow = (m: TeamMember, first: boolean) => (
+                <PersonRow
+                  key={m.id}
+                  first={first}
+                  name={m.firstName}
+                  sub={m.stats && withPoints
+                    ? `Niveau ${levelOf(m.stats.totalPoints).number} · ${m.stats.prepared} préparé${m.stats.prepared > 1 ? 's' : ''} · ${m.stats.published} publié${m.stats.published > 1 ? 's' : ''} ce mois · ${frNumber(m.stats.totalPoints)} pts${shops.length > 1 ? ` · ${shopsLabel(m.shopIds, shops)}` : ''}`
+                    : shopsLabel(m.shopIds, shops)}
+                  onPress={() => go({ name: 'teamMember', id: m.id })}
+                  right={(
+                    <View style={{ alignItems: 'center', gap: 2 }}>
+                      <Switch
+                        value={m.canPublish}
+                        disabled={saving === m.id}
+                        onValueChange={(v) => toggle(m, v)}
+                        trackColor={{ true: colors.green, false: '#C9D1CB' }}
+                        thumbColor="#fff"
+                        {...({ activeThumbColor: '#fff' } as object)}
+                        accessibilityLabel={`${m.firstName} publie seul, sans attendre votre accord`}
+                      />
+                      <Text style={{ color: colors.textSoft, fontSize: 12, fontFamily: fonts.body }}>Publie seul</Text>
+                    </View>
+                  )}
+                />
+  );
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 48 }}>
-      <Header title="Mon équipe" />
-      <Body soft>Vos employés préparent les posts. Un patron les valide avant qu'ils partent sur Instagram et Facebook.</Body>
+      <Header title={teamTab ? 'Mes employés' : 'Mon équipe'} noBack={teamTab} />
+      <Body soft>{shops.length > 1 ? 'Boutique par boutique : vos employés, et les posts qu\'ils vous proposent.' : 'Vos employés préparent les posts. Un patron les valide avant qu\'ils partent sur Instagram et Facebook.'}</Body>
 
       {error && <Notice tone="red" title="L'équipe n'a pas pu être chargée" text={error} />}
       {error && <Button title="Réessayer" kind="secondary" onPress={reload} />}
@@ -95,6 +147,28 @@ export function Team() {
 
       {list && (
         <>
+          {many && (
+            <>
+              {// Plusieurs boutiques : les employés rangés par boutique, avec ce qu'ils proposent.
+            shops.map((shop) => {
+              const here = employees.filter((m) => !m.shopIds.length || (shop.id ? m.shopIds.includes(shop.id) : false));
+              const waiting = (pending ?? []).filter((p) => p.shopId === shop.id);
+              return (
+                <View key={shop.id} style={{ gap: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                    <IconTile size={36}><StoreIcon size={18} color={colors.green} /></IconTile>
+                    <Text style={{ flex: 1, fontFamily: fonts.title, fontSize: 21, fontWeight: '600', color: colors.text }}>{shop.city || shop.businessName}</Text>
+                  </View>
+                  {waitingCard(waiting)}
+                  {here.length
+                    ? <Card style={{ paddingVertical: 4 }}>{here.map((m, i) => employeeRow(m, i === 0))}</Card>
+                    : <Card><Body soft>Pas encore d'employé dans cette boutique.</Body></Card>}
+                </View>
+              );
+            })}
+              <Button title="Ajouter un employé" icon={<PlusIcon size={22} color={colors.white} />} onPress={() => go({ name: 'teamAdd' })} style={{ minHeight: 60 }} />
+            </>
+          )}
           {withPoints && (
             <>
               <Card style={{ gap: 10 }}>
@@ -131,42 +205,21 @@ export function Team() {
             ))}
           </Card>
 
-          <Label>Employés</Label>
-          {employees.length ? (
-            <Card style={{ paddingVertical: 4 }}>
-              {employees.map((m, i) => (
-                <PersonRow
-                  key={m.id}
-                  first={i === 0}
-                  name={m.firstName}
-                  sub={m.stats && withPoints
-                    ? `Niveau ${levelOf(m.stats.totalPoints).number} · ${m.stats.prepared} préparé${m.stats.prepared > 1 ? 's' : ''} · ${m.stats.published} publié${m.stats.published > 1 ? 's' : ''} ce mois · ${frNumber(m.stats.totalPoints)} pts${shops.length > 1 ? ` · ${shopsLabel(m.shopIds, shops)}` : ''}`
-                    : shopsLabel(m.shopIds, shops)}
-                  onPress={() => go({ name: 'teamMember', id: m.id })}
-                  right={(
-                    <View style={{ alignItems: 'center', gap: 2 }}>
-                      <Switch
-                        value={m.canPublish}
-                        disabled={saving === m.id}
-                        onValueChange={(v) => toggle(m, v)}
-                        trackColor={{ true: colors.green, false: '#C9D1CB' }}
-                        thumbColor="#fff"
-                        {...({ activeThumbColor: '#fff' } as object)}
-                        accessibilityLabel={`${m.firstName} publie seul, sans attendre votre accord`}
-                      />
-                      <Text style={{ color: colors.textSoft, fontSize: 12, fontFamily: fonts.body }}>Publie seul</Text>
-                    </View>
-                  )}
-                />
-              ))}
-            </Card>
-          ) : (
-            <Card><Body soft>Pas encore d'employé. Ajoutez-en un : il préparera les posts depuis son téléphone, et vous les validerez.</Body></Card>
+          {!many && (
+            <>
+              {waitingCard(pending ?? [])}
+              <Label>Employés</Label>
+              {employees.length ? (
+                <Card style={{ paddingVertical: 4 }}>{employees.map((m, i) => employeeRow(m, i === 0))}</Card>
+              ) : (
+                <Card><Body soft>Pas encore d'employé. Ajoutez-en un : il préparera les posts depuis son téléphone, et vous les validerez.</Body></Card>
+              )}
+            </>
           )}
           {rowError && <Notice tone="red" title={rowError} />}
           {employees.some((m) => m.canPublish) && <Body soft size={14}>« Publie seul » : cet employé publie sans attendre votre accord. Vous pouvez l'éteindre à tout moment.</Body>}
 
-          <Button title="Ajouter un employé" icon={<PlusIcon size={22} color={colors.white} />} onPress={() => go({ name: 'teamAdd' })} style={{ minHeight: 60 }} />
+          {!many && <Button title="Ajouter un employé" icon={<PlusIcon size={22} color={colors.white} />} onPress={() => go({ name: 'teamAdd' })} style={{ minHeight: 60 }} />}
           <View style={{ height: 4 }} />
           <Body soft size={14} center>Les employés sont gratuits, autant qu'il en faut.</Body>
           {withPoints && <Body soft size={14} center>Vos employés voient leurs propres points et la barre de l'équipe, jamais ceux des collègues. Ils savent que vous voyez ce détail.</Body>}
@@ -366,7 +419,7 @@ export function TeamMemberScreen({ id, code: freshCode }: { id: string; code?: s
   if (error) {
     return (
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-        <Header title="Mon équipe" />
+        <Header title={shops.length > 1 ? 'Mes employés' : 'Mon équipe'} />
         <Notice tone="red" title="La fiche n'a pas pu être chargée" text={error} />
         <Button title="Réessayer" kind="secondary" onPress={reload} />
       </ScrollView>
@@ -376,7 +429,7 @@ export function TeamMemberScreen({ id, code: freshCode }: { id: string; code?: s
   if (!m) {
     return (
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-        <Header title="Mon équipe" />
+        <Header title={shops.length > 1 ? 'Mes employés' : 'Mon équipe'} />
         <Notice tone="orange" title="Cette personne ne fait plus partie de l'équipe." />
       </ScrollView>
     );

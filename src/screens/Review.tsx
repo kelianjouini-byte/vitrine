@@ -10,7 +10,7 @@ import { dayKey, dayLabel, parseDayKey, scheduledTime } from '../lib/planning';
 import type { Post } from '../lib/types';
 import { PointsScene } from '../components/PointsScene';
 import { unlockSounds } from '../lib/sfx';
-import type { PendingPost } from '../lib/team';
+import { deVille, type PendingPost } from '../lib/team';
 
 /** Les posts préparés par les employés : le patron publie, modifie le texte, ou refuse avec un petit mot. */
 export function Review() {
@@ -92,7 +92,12 @@ export function Review() {
 }
 
 function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: string; text?: string; tone: 'green' | 'orange' | 'red' }, points?: ApprovePoints | null, day?: string) => void }) {
-  const { business, upsertPost, prefs } = useApp();
+  const { business, upsertPost, prefs, team, switchShop, go } = useApp();
+  // Plusieurs boutiques : on dit clairement pour laquelle est ce post (et sur quels comptes il partira).
+  const shop = (team?.shops.length ?? 0) > 1 ? team?.shops.find((s) => s.id === post.shopId) : undefined;
+  const place = shop?.city ? `boutique ${deVille(shop.city)}` : null;
+  // Publication impossible parce que les réseaux de CETTE boutique ne sont pas connectés.
+  const [notConnected, setNotConnected] = useState(false);
   const [caption, setCaption] = useState(post.caption);
   const [editing, setEditing] = useState(false);
   const [refusing, setRefusing] = useState(false);
@@ -109,7 +114,10 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
       const { publications: pubs, points } = await approvePost(post.id, story ? undefined : caption.trim());
       const ok = pubs.filter((x) => x.status === 'published').length;
       if (!ok) {
-        setError(pubs.find((x) => x.error)?.error ?? "La publication n'a pas pu partir. Le post reste à valider.");
+        const err = pubs.find((x) => x.error)?.error ?? "La publication n'a pas pu partir. Le post reste à valider.";
+        const missing = /pas connecté|n'est pas connecté|not connected/i.test(err);
+        setNotConnected(missing && Boolean(place));
+        setError(missing && place ? `Le post n'est pas parti : l'Instagram et le Facebook de la ${place} ne sont pas encore connectés.` : err);
         return;
       }
       onDone(ok === pubs.length
@@ -171,7 +179,8 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
         <IconTile size={36}><PersonIcon size={18} color={colors.green} /></IconTile>
         <View style={{ flex: 1 }}>
           <Body size={15} style={{ fontWeight: '700' }}>Préparé par {post.by}</Body>
-          <Body soft size={13}>{post.shopName ? `${post.shopName} · ` : ''}{when.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Body>
+          {place ? <Body size={14} style={{ fontWeight: '700', color: colors.greenDark }}>{`Pour la ${place}`}</Body> : null}
+          <Body soft size={13}>{post.shopName && !place ? `${post.shopName} · ` : ''}{when.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Body>
         </View>
         {story && <Badge text="Story" tone="sand" />}
       </View>
@@ -212,6 +221,9 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
       ))}
 
       {error && <Notice tone="red" title={error} />}
+      {notConnected && shop?.id && (
+        <Button title={`Connecter la ${place}`} kind="secondary" onPress={async () => { await switchShop(shop.id!); go({ name: 'connect' }); }} />
+      )}
 
       {refusing ? (
         <View style={{ gap: 10 }}>
@@ -221,7 +233,7 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
         </View>
       ) : (
         <>
-          <Button title="Publier" icon={<CheckIcon size={20} />} loading={busy === 'publish'} disabled={(!caption.trim() && !story) || busy === 'schedule'} onPress={publish} style={{ minHeight: 60 }} />
+          <Button title={place ? `Publier pour la ${place}` : 'Publier'} icon={<CheckIcon size={20} />} loading={busy === 'publish'} disabled={(!caption.trim() && !story) || busy === 'schedule'} onPress={publish} style={{ minHeight: 60 }} />
           {!story && !editing && <SchedulePicker hour={prefs.hour} busy={busy === 'schedule'} disabled={!caption.trim() || busy === 'publish'} onSchedule={schedule} />}
           {!story && !editing && <Button title="Modifier le texte" kind="secondary" icon={<PencilIcon size={18} color={colors.green} />} onPress={() => setEditing(true)} />}
           <Button title="Refuser" kind="danger" onPress={() => setRefusing(true)} />

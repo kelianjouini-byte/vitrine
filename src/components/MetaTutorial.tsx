@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Modal, Platform as RNPlatform, View } from 'react-native';
 import { Asset } from 'expo-asset';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { Button } from './ui';
+import { Body, Button } from './ui';
 import { colors } from '../lib/theme';
 
 const VIDEO = require('../../assets/videos/tuto-connexion-facebook.mp4');
@@ -12,12 +12,18 @@ const VIDEO = require('../../assets/videos/tuto-connexion-facebook.mp4');
  * un rond orange touche le bon bouton sur chaque écran de Meta.
  * « J'ai compris, c'est parti » lance la vraie connexion.
  */
-export function MetaTutorial({ visible, onGo, onClose }: { visible: boolean; onGo: () => void; onClose: () => void }) {
+export function MetaTutorial({ visible, onGo, onClose, hint }: { visible: boolean; onGo: () => void; onClose: () => void; hint?: string }) {
   // Changer la clé relance la vidéo depuis le début (« Revoir »).
   const [round, setRound] = useState(0);
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: '#F8FAF7', paddingTop: 16, paddingBottom: 20, paddingHorizontal: 16, gap: 10 }}>
+        {/* Plusieurs boutiques : la phrase qui compte, au-dessus de la vidéo. */}
+        {hint ? (
+          <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.greenSoft, borderRadius: 18, padding: 14 }}>
+            <Body style={{ fontWeight: '700', color: colors.greenDark }} center>{hint}</Body>
+          </View>
+        ) : null}
         <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' }}>
           {visible ? <TutorialVideo key={round} /> : null}
         </View>

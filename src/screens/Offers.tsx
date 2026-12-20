@@ -200,6 +200,12 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
           <Notice tone="red" title="Impossible de charger votre abonnement" text={loadError} />
           <Button title="Réessayer" kind="secondary" onPress={() => { setLoading(true); refresh(); }} />
         </>
+      ) : status?.access === 'free' && !sub ? (
+        // Accès offert à la main (compte de la famille, compte de test Meta…) : rien à payer, pas d'essai.
+        <Card style={{ gap: 6, borderColor: colors.green }}>
+          <Body style={{ fontWeight: '700' }} size={18}>Accès offert par Vitrine</Body>
+          <Body soft size={15}>Vous n'avez rien à payer : toutes les fonctions sont ouvertes{status.shops && status.shops.length > 1 ? `, pour vos ${status.shops.length} boutiques` : ''}.</Body>
+        </Card>
       ) : live && sub ? (
         <Card style={{ gap: 12 }}>
           {sub.plan === 'founder' && <FounderBadge number={sub.founderNumber ?? null} />}
@@ -212,7 +218,7 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
           )}
           {status?.shops && status.shops.length > 1 && <ShopLines billing={status} offers={offers} plan={sub.plan} />}
           <AiTextsMeter texts={status?.aiTexts} />
-          {team && <SwitchTeam key={sub.plan} current={sub.plan} team={team} offers={offers} busy={busy} onSwitch={changePlan} />}
+          {team && <SwitchTeam key={sub.plan} current={sub.plan} team={team} offers={offers} busy={busy} onSwitch={changePlan} shops={status?.shops?.length ?? 1} nowTotal={status?.monthlyTotalCents ?? null} />}
           <Button title="Gérer mon paiement" kind="secondary" loading={busy} onPress={() => run(() => billingPortalUrl(returnUrl()))} />
           <Body soft size={15}>Changer de carte bancaire, voir vos factures{sub.plan === 'monthly' ? ' ou arrêter votre abonnement' : ''}.</Body>
           {error && <Notice tone="red" title={error} />}
@@ -359,17 +365,25 @@ function aiTextsLine(n: number): string {
  * Abonnement en cours : passer à Vitrine Équipe (plus de textes), ou en revenir au Mensuel.
  * Deux temps : le commerçant lit ce qui change, puis confirme.
  */
-function SwitchTeam({ current, team, offers, busy, onSwitch }: {
+function SwitchTeam({ current, team, offers, busy, onSwitch, shops, nowTotal }: {
   current: string; team: Offer; offers: Offer[]; busy: boolean; onSwitch: (plan: PlanId) => void;
+  /** Nombre de boutiques : avec plusieurs, on donne le vrai total (69 € + 19 € par boutique en plus). */
+  shops: number; nowTotal: number | null;
 }) {
   const [confirm, setConfirm] = useState(false);
   const monthly = offers.find((o) => o.id === 'monthly');
   const now = offers.find((o) => o.id === current);
+  const extra = Math.max(0, shops - 1);
+  const teamTotal = team.priceCents + team.extraShopCents * extra;
+  const nowCents = nowTotal ?? (now ? now.priceCents + now.extraShopCents * extra : null);
+  const teamPrice = extra
+    ? `${euros(team.priceCents)} par mois pour la 1re boutique, + ${euros(team.extraShopCents)} pour chacune des autres, soit ${euros(teamTotal)} par mois pour vos ${shops} boutiques`
+    : `${euros(team.priceCents)} par mois`;
   if (current === 'team') {
     if (!monthly) return null;
     return confirm ? (
       <View style={{ gap: 8 }}>
-        <Body size={15}>Revenir au Mensuel : {euros(monthly.priceCents)} par mois, {monthly.aiTexts} textes écrits par l'IA chaque mois. Le changement est immédiat, Stripe ajuste au prorata.</Body>
+        <Body size={15}>Revenir au Mensuel : {euros(monthly.priceCents + monthly.extraShopCents * extra)} par mois{extra ? ` pour vos ${shops} boutiques` : ''}, {monthly.aiTexts} textes écrits par l'IA chaque mois. Le changement est immédiat, Stripe ajuste au prorata.</Body>
         <Button title="Oui, revenir au Mensuel" kind="secondary" loading={busy} onPress={() => onSwitch('monthly')} />
         <Button title="Non, garder Vitrine Équipe" kind="ghost" onPress={() => setConfirm(false)} />
       </View>
@@ -378,11 +392,11 @@ function SwitchTeam({ current, team, offers, busy, onSwitch }: {
   return (
     <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: 'rgba(36,51,43,0.1)', paddingTop: 12 }}>
       <Body style={{ fontWeight: '700' }}>Besoin de plus de textes ?</Body>
-      <Body soft size={15}>{team.name} : {euros(team.priceCents)} par mois, sans engagement. {aiTextsLine(team.aiTexts)}</Body>
+      <Body soft size={15}>{team.name} : {teamPrice}, sans engagement. {aiTextsLine(team.aiTexts)}</Body>
       {confirm ? (
         <>
           <Body size={15}>
-            Votre abonnement passe à {euros(team.priceCents)} par mois{now ? ` au lieu de ${euros(now.priceCents)}` : ''}, tout de suite, avec la même carte. Stripe ajuste au prorata.
+            Votre abonnement passe à {euros(teamTotal)} par mois{nowCents ? ` au lieu de ${euros(nowCents)}` : ''}, tout de suite, avec la même carte. Stripe ajuste au prorata.
             {current === 'founder' ? " Attention : vous quittez l'offre fondateur et ne pourrez pas la reprendre." : ''}
             {current === 'annual' ? " Votre engagement d'un an s'arrête : Vitrine Équipe est sans engagement." : ''}
           </Body>

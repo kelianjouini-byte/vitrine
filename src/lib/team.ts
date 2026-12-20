@@ -4,7 +4,7 @@
  */
 import type { Business } from './types';
 
-export { companyMonthlyCents, isPatron, namesList, shopsLabel, LOGIN_CODE_LENGTH, normalizeLoginCode, looksLikeLoginCode, type Role } from '../../supabase/functions/_shared/team';
+export { deVille, companyMonthlyCents, isPatron, namesList, shopsLabel, LOGIN_CODE_LENGTH, normalizeLoginCode, looksLikeLoginCode, type Role } from '../../supabase/functions/_shared/team';
 import type { Role } from '../../supabase/functions/_shared/team';
 
 /** Ce que l'appli sait de l'équipe au démarrage (fonction team, action « context »). */

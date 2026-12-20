@@ -42,9 +42,12 @@ export type Route =
   | { name: 'team' }
   | { name: 'teamAdd'; role?: 'patron' | 'employe' }
   | { name: 'teamMember'; id: string; code?: string }
-  | { name: 'shopAdd' };
+  | { name: 'shopAdd' }
+  | { name: 'connect'; justAdded?: boolean };
 
 export const TAB_ROUTES = ['home', 'planning', 'posts'] as const;
+/** Onglet « Mes employés » : seulement pour un patron qui a des employés ou plusieurs boutiques. */
+export const TEAM_TAB = 'team';
 
 interface AppState {
   ready: boolean;
@@ -82,6 +85,8 @@ interface AppState {
   switchShop: (id: string) => Promise<void>;
   /** Patron (ou commerçant seul) : abonnement, équipe, boutiques, réseaux, validation. */
   isPatron: boolean;
+  /** Le patron voit l'onglet « Mes employés » (il a des employés ou plusieurs boutiques). */
+  teamTab: boolean;
   /** Publie directement ; sinon le post est envoyé au patron. */
   canPublish: boolean;
 }
@@ -145,8 +150,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const code = codeFromUrl();
         if (code) await savePendingCode(code);
       }
-      // Retour de la connexion Instagram / Facebook (version web) : on rouvre Réglages, qui affiche le résultat.
-      if (captureMetaReturn()) setStack([{ name: 'home' }, { name: 'settings' }]);
+      // Retour de la connexion Instagram / Facebook (version web) : on rouvre l'écran de connexion, qui affiche le résultat.
+      if (captureMetaReturn()) setStack([{ name: 'home' }, { name: 'connect' }]);
       // Retour de la page de paiement Stripe (version web) : « …/app/abonnement?paiement=ok ».
       if (Platform.OS === 'web' && typeof window !== 'undefined' && /\/abonnement\/?$/.test(window.location.pathname)) {
         const p = new URLSearchParams(window.location.search).get('paiement');
@@ -172,8 +177,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
+  // Onglet « Mes employés » visible ? (lu par go, pour qu'il se comporte comme les autres onglets)
+  const teamTabRef = useRef(false);
   const go = useCallback((r: Route) => {
-    setStack((s) => ((TAB_ROUTES as readonly string[]).includes(r.name) ? [r] : [...s, r]));
+    const tab = (TAB_ROUTES as readonly string[]).includes(r.name) || (r.name === TEAM_TAB && teamTabRef.current);
+    setStack((s) => (tab ? [r] : [...s, r]));
   }, []);
 
   // Appui sur une notification : le rappel du lundi ouvre les idées, celui du 1er du mois ouvre le bilan.
@@ -338,11 +346,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const isPatron = !team || isPatronRole(team.role);
+  const teamTab = Boolean(team) && isPatron && ((team?.teamSize ?? 0) > 0 || (team?.shops.length ?? 0) > 1);
+  teamTabRef.current = teamTab;
   const canPublish = !team || team.canPublish;
 
   const value = useMemo<AppState>(
-    () => ({ ready, business, posts, prefs, connections, route: stack[stack.length - 1], go, replace, back, saveBusiness, upsertPost, planChoices, setDayChoice, setPrefs, refreshConnections, resetAll, syncPosts, restoreFromServer, billing, refreshBilling, team, refreshTeam, switchShop, isPatron, canPublish, stats, refreshStats }),
-    [ready, business, posts, prefs, connections, stack, go, replace, back, saveBusiness, upsertPost, planChoices, setDayChoice, setPrefs, refreshConnections, resetAll, syncPosts, restoreFromServer, billing, refreshBilling, team, refreshTeam, switchShop, isPatron, canPublish, stats, refreshStats],
+    () => ({ ready, business, posts, prefs, connections, route: stack[stack.length - 1], teamTab, go, replace, back, saveBusiness, upsertPost, planChoices, setDayChoice, setPrefs, refreshConnections, resetAll, syncPosts, restoreFromServer, billing, refreshBilling, team, refreshTeam, switchShop, isPatron, canPublish, stats, refreshStats }),
+    [ready, business, posts, prefs, connections, stack, teamTab, go, replace, back, saveBusiness, upsertPost, planChoices, setDayChoice, setPrefs, refreshConnections, resetAll, syncPosts, restoreFromServer, billing, refreshBilling, team, refreshTeam, switchShop, isPatron, canPublish, stats, refreshStats],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

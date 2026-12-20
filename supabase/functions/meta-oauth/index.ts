@@ -9,6 +9,7 @@
 import { handler, json, HttpError, env } from '../_shared/http.ts';
 import { admin, requireMerchant, requirePatron } from '../_shared/db.ts';
 import { decrypt, encrypt, hmac, sameText } from '../_shared/crypto.ts';
+import { deVille } from '../_shared/team.ts';
 import { graph, metaConfig, metaReady, META_SCOPES, GRAPH_VERSION } from '../_shared/meta.ts';
 
 const callbackUrl = () => `${Deno.env.get('SUPABASE_URL')}/functions/v1/meta-oauth`;
@@ -50,13 +51,17 @@ Deno.serve(handler(async (req) => {
   if (body.action === 'pending_pages') {
     // La liste des Pages à choisir, SANS les jetons.
     const pending = await readPending(business.id);
-    return json({ pages: (pending?.pages ?? []).map((p) => ({ id: p.id, name: p.name, instagram: p.ig?.username ? `@${p.ig.username}` : p.ig ? 'Instagram' : null })) });
+    const used = await pagesUsedElsewhere(db, business, (pending?.pages ?? []).map((p) => p.id));
+    return json({ pages: (pending?.pages ?? []).map((p) => ({ id: p.id, name: p.name, instagram: p.ig?.username ? `@${p.ig.username}` : p.ig ? 'Instagram' : null, usedBy: used.get(p.id) ?? null })) });
   }
 
   if (body.action === 'choose_page') {
     const pending = await readPending(business.id);
     const page = pending?.pages.find((p) => p.id === String(body.page_id ?? ''));
     if (!pending || !page) throw new HttpError(410, 'choice_expired', 'Le choix a expiré. Reconnectez votre compte.');
+    // Une Page = une boutique : sinon les posts d'Aubagne partiraient sur la Page d'Aix.
+    const usedBy = (await pagesUsedElsewhere(db, business, [page.id])).get(page.id);
+    if (usedBy) throw new HttpError(409, 'page_used', `Cette Page est déjà celle de votre boutique ${deVille(usedBy)}. Choisissez celle de cette boutique-ci.`);
     const hasIg = await saveConnection(db, { businessId: business.id, metaUserId: pending.metaUserId, granted: pending.granted }, page);
     await db.from('meta_pending_pages').delete().eq('business_id', business.id);
     return json({ ok: true, instagram: hasIg });
@@ -83,6 +88,27 @@ async function readPending(businessId: string) {
   return { pages: JSON.parse(await decrypt(data.encrypted_pages)) as PendingPage[], metaUserId: data.meta_user_id as string, granted: data.granted_scopes as string[] };
 }
 
+type Shop = { id: string; main_business_id?: string | null };
+
+/**
+ * Pages déjà reliées à UNE AUTRE boutique du même patron : page_id -> ville de cette boutique.
+ * Une Page ne sert qu'à une boutique, pour qu'un post d'Aubagne ne parte jamais sur la Page d'Aix.
+ */
+async function pagesUsedElsewhere(db: ReturnType<typeof admin>, shop: Shop, pageIds: string[]): Promise<Map<string, string>> {
+  const used = new Map<string, string>();
+  if (!pageIds.length) return used;
+  const companyId = shop.main_business_id ?? shop.id;
+  const { data: shops } = await db.from('businesses').select('id, city, business_name').or(`id.eq.${companyId},main_business_id.eq.${companyId}`);
+  const others = (shops ?? []).filter((s) => s.id !== shop.id);
+  if (!others.length) return used;
+  const { data: rows } = await db.from('social_accounts').select('business_id, page_id').in('business_id', others.map((s) => s.id)).in('page_id', pageIds);
+  for (const r of rows ?? []) {
+    const s = others.find((o) => o.id === r.business_id);
+    if (s && r.page_id) used.set(r.page_id, s.city || s.business_name);
+  }
+  return used;
+}
+
 /**
  * Enregistre la Page choisie (Facebook) et son Instagram professionnel lié. Remplace l'ancienne connexion.
  * Le jeton de Page issu d'un jeton long n'expire pas. Retourne true si un Instagram est relié.
@@ -106,8 +132,8 @@ async function callback(req: Request): Promise<Response> {
   const [payload, sig] = (params.get('state') ?? '').split('.');
   if (!payload || !sameText(sig, await hmac(payload, appSecret))) return new Response('Lien invalide.', { status: 400 });
   const state = JSON.parse(atob(payload)) as { b: string; r: string; e: number };
-  const back = (status: 'ok' | 'error' | 'choose', reason?: string) =>
-    Response.redirect(`${state.r}${state.r.includes('?') ? '&' : '?'}status=${status}${reason ? `&reason=${reason}` : ''}`, 302);
+  const back = (status: 'ok' | 'error' | 'choose', reason?: string, shop?: string) =>
+    Response.redirect(`${state.r}${state.r.includes('?') ? '&' : '?'}status=${status}${reason ? `&reason=${reason}` : ''}${shop ? `&shop=${encodeURIComponent(shop)}` : ''}`, 302);
   if (Date.now() > state.e) return back('error', 'expired');
   const code = params.get('code');
   if (!code) return back('error', params.get('error') ?? 'denied');
@@ -128,6 +154,10 @@ async function callback(req: Request): Promise<Response> {
     const conn: Connection = { businessId: state.b, metaUserId: me.id, granted };
     // Une seule Page : on la prend. Plusieurs : le commerçant choisit dans Vitrine (« Sur quelle Page publier ? »).
     if (pages.data.length === 1) {
+      // Facebook n'a donné qu'une Page… qui est déjà celle d'une autre boutique : on refuse et on explique.
+      const { data: shop } = await db.from('businesses').select('id, main_business_id').eq('id', state.b).single();
+      const usedBy = shop ? (await pagesUsedElsewhere(db, shop, [pages.data[0].id])).get(pages.data[0].id) : undefined;
+      if (usedBy) return back('error', 'page_used', usedBy);
       const hasIg = await saveConnection(db, conn, toPending(pages.data[0]));
       return back(hasIg ? 'ok' : 'error', hasIg ? undefined : 'no_instagram');
     }

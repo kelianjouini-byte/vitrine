@@ -2,13 +2,13 @@
  * Retour de la connexion Meta sur la version web.
  * Sur le web, Vitrine ouvre la page Facebook dans le MÊME onglet (une fenêtre à part est souvent
  * bloquée par le navigateur). Meta revient ensuite sur « …/app/meta-connected?status=… » :
- * au démarrage, on garde ce résultat de côté, on nettoie l'adresse, et l'écran Réglages l'affiche.
+ * au démarrage, on garde ce résultat de côté, on nettoie l'adresse, et l'écran de connexion l'affiche.
  */
 import { Platform } from 'react-native';
 
 let pending: string | null = null;
 
-/** À appeler au démarrage. true = on revient de Meta (ouvrir l'écran Réglages). */
+/** À appeler au démarrage. true = on revient de Meta (ouvrir l'écran de connexion). */
 export function captureMetaReturn(): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
   if (!/\/meta-connected\/?$/.test(window.location.pathname)) return false;
