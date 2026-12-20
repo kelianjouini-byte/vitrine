@@ -7,7 +7,7 @@ import { AppProvider, TAB_ROUTES, TEAM_TAB, useApp } from './src/lib/store';
 import { colors, fonts, glassSurface } from './src/lib/theme';
 import { GlassBackground } from './src/components/GlassBackground';
 import { useSeason } from './src/components/SeasonDecor';
-import { CalendarIcon, GridIcon, HomeIcon, LogoMark, PeopleIcon, PlanningIcon, SendIcon } from './src/components/icons';
+import { GridIcon, HomeIcon, LogoMark, PeopleIcon, PlanningIcon, SendIcon } from './src/components/icons';
 import { Onboarding } from './src/screens/Onboarding';
 import { Home } from './src/screens/Home';
 import { Create } from './src/screens/Create';
@@ -19,7 +19,6 @@ import { Reel } from './src/screens/Reel';
 import { Published } from './src/screens/Published';
 import { Offers } from './src/screens/Offers';
 import { isBlocked } from './src/lib/billing';
-import { Fetes } from './src/screens/Fetes';
 import { Posts } from './src/screens/Posts';
 import { MySent } from './src/screens/MySent';
 import { Settings } from './src/screens/Settings';
@@ -96,7 +95,6 @@ function Root() {
         {route.name === 'home' && <Home key={route.openAt ?? 'home'} open={Boolean(route.openAt)} />}
         {route.name === 'planning' && <Planning />}
         {route.name === 'planDay' && <PlanDay key={route.day} day={route.day} />}
-        {route.name === 'fetes' && <Fetes />}
         {route.name === 'posts' && (sendsToPatron ? <MySent /> : <Posts />)}
         {route.name === 'settings' && <Settings />}
         {route.name === 'ideas' && <Ideas />}
@@ -142,7 +140,6 @@ function TabBar() {
   const tabs = [
     { name: 'home' as const, label: 'Accueil', Icon: HomeIcon },
     { name: 'planning' as const, label: 'Planning', Icon: PlanningIcon },
-    { name: 'fetes' as const, label: 'Fêtes', Icon: CalendarIcon },
     sendsToPatron ? { name: 'posts' as const, label: 'Mes envois', Icon: SendIcon } : { name: 'posts' as const, label: 'Mes posts', Icon: GridIcon },
     ...(teamTab ? [{ name: 'team' as const, label: 'Employés', Icon: PeopleIcon }] : []),
   ];

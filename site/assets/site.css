@@ -494,12 +494,10 @@ footer{padding:70px 0 50px;margin-top:80px;border-top:1px solid var(--line)}
 .fo-badge{display:inline-block;background:var(--orange);color:var(--ink);font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:6px 12px;border-radius:999px}
 .founder-offer h3{font:600 clamp(28px,3vw,38px)/1.1 var(--serif);margin-top:14px}
 .founder-offer p{color:#5A4A3A;font-size:17px;margin-top:10px}
-.fo-num{font-size:17px;font-weight:600;color:var(--orange-txt)}
-.fo-num b{font:600 46px/1 var(--serif);color:var(--ink);margin-right:6px}
-.fo-bar{display:grid;grid-template-columns:repeat(15,1fr);gap:5px;margin:14px 0 10px}
-.fo-bar i{height:14px;border-radius:4px;background:var(--orange)}
-.fo-bar i.x{background:rgba(36,51,43,.15)}
-.fo-count small{color:var(--ink-2);font-size:13.5px}
+.fo-count{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.fo-count li{font-size:16px;color:#5A4A3A;padding-left:22px;position:relative}
+.fo-count li::before{content:'';position:absolute;left:0;top:.55em;width:10px;height:10px;border-radius:50%;background:var(--orange)}
+.fo-count li b{color:var(--ink);font-size:18px}
 .fo-cta{margin-top:18px}
 
 /* Bloc final vert profond */

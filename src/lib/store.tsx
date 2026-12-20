@@ -18,7 +18,6 @@ import type { StatsMap } from './stats';
 export type Route =
   /** openAt : ouvert par le rappel du jour, le choix Photo / Vidéo s'affiche tout de suite. */
   | { name: 'home'; openAt?: number }
-  | { name: 'fetes' }
   | { name: 'posts' }
   | { name: 'planning' }
   | { name: 'planDay'; day: string }
@@ -46,7 +45,7 @@ export type Route =
   | { name: 'shopAdd' }
   | { name: 'connect'; justAdded?: boolean };
 
-export const TAB_ROUTES = ['home', 'planning', 'fetes', 'posts'] as const;
+export const TAB_ROUTES = ['home', 'planning', 'posts'] as const;
 /** Onglet « Mes employés » : seulement pour un patron qui a des employés ou plusieurs boutiques. */
 export const TEAM_TAB = 'team';
 
@@ -217,7 +216,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const remote = await fetchRemotePosts(shopRef.current?.id);
     if (!remote.length) return;
     setPosts((list) => {
-      const next = mergePosts(list, remote);
+      // Un patron reçoit aussi les posts d'employés qu'il a programmés (un employé, non : c'est le patron qui publie).
+      const next = mergePosts(list, remote, { patron: !teamRef.current || isPatronRole(teamRef.current.role) });
       save(k('posts'), next);
       return next;
     });
@@ -232,10 +232,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCurrentShop(ref.id);
     await save('shop', ref);
     const local = changed ? await load<Business | null>(k('business'), null) : null;
-    // Les réglages gardés seulement sur le téléphone (jours de fermeture, jours fériés) restent ; le reste vient du serveur.
+    // Les réglages gardés seulement sur le téléphone (jours de fermeture, jours fériés, mes dates) restent ; le reste vient du serveur.
     setBusiness((cur) => {
       const base = changed ? local : cur;
-      const next: Business = { ...(base ?? {}), ...shop, closedDays: base?.closedDays, holidays: base?.holidays };
+      const next: Business = { ...(base ?? {}), ...shop, closedDays: base?.closedDays, holidays: base?.holidays, myDates: base?.myDates };
       save(k('business'), next);
       return next;
     });

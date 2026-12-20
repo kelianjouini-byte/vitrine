@@ -38,15 +38,16 @@ export function Wave({ delay, still, size = RING, radius = RING / 2, color = col
  * qui donnent envie d'appuyer. Purement visuel : c'est l'accueil qui gère l'appui.
  * Si le téléphone demande de réduire les animations, il n'y a pas d'ondes.
  */
-export function PhotoButton() {
+export function PhotoButton({ ring = RING }: { ring?: number }) {
   const still = useReduceMotion();
+  const disc = Math.round((ring * DISC) / RING);
   return (
-    <View style={{ width: RING, height: RING, alignItems: 'center', justifyContent: 'center' }} importantForAccessibility="no-hide-descendants">
-      <Wave delay={0} still={still} />
-      <Wave delay={1300} still={still} />
-      <View style={{ width: RING, height: RING, borderRadius: RING / 2, backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 2, borderColor: colors.orange, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 22px 40px -14px rgba(31,95,69,0.5)' }}>
-        <View style={{ ...greenGradient, width: DISC, height: DISC, borderRadius: DISC / 2, alignItems: 'center', justifyContent: 'center' }}>
-          <CameraIcon size={52} />
+    <View style={{ width: ring, height: ring, alignItems: 'center', justifyContent: 'center' }} importantForAccessibility="no-hide-descendants">
+      <Wave delay={0} still={still} size={ring} radius={ring / 2} />
+      <Wave delay={1300} still={still} size={ring} radius={ring / 2} />
+      <View style={{ width: ring, height: ring, borderRadius: ring / 2, backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 2, borderColor: colors.orange, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 22px 40px -14px rgba(31,95,69,0.5)' }}>
+        <View style={{ ...greenGradient, width: disc, height: disc, borderRadius: disc / 2, alignItems: 'center', justifyContent: 'center' }}>
+          <CameraIcon size={Math.round(disc * 0.4)} />
         </View>
         <View style={{ position: 'absolute', right: 6, bottom: 10, width: 40, height: 40, borderRadius: 20, backgroundColor: colors.orange, borderWidth: 3, borderColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
           <PlusIcon size={22} color={colors.text} />

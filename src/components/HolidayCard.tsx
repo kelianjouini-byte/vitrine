@@ -27,7 +27,7 @@ export function HolidayCard({ business: b, holiday: h, onSave, announceLabel }: 
       <Label>Jour férié</Label>
       <Title size={22}>{holidayName(h)}</Title>
       <Body soft size={15} style={{ marginTop: -6 }}>{dayLabel(h.date)}</Body>
-      <Body style={{ fontWeight: '600' }}>Êtes-vous ouvert ce jour-là ?</Body>
+      <Body style={{ fontWeight: '600' }}>Êtes-vous ouvert ce jour‑là ?</Body>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Choice label="Oui, ouvert" selected={answer?.open === true} onPress={() => set(true)} />
         <Choice label="Non, fermé" selected={answer?.open === false} onPress={() => set(false)} />

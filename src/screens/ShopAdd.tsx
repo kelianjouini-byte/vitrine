@@ -77,7 +77,7 @@ export function ShopAdd() {
             <Body style={{ fontWeight: '700' }}>{price}</Body>
             <Body soft size={15}>Chaque boutique a ses propres posts, son planning et ses comptes Instagram et Facebook. Vos employés restent gratuits.</Body>
           </Card>
-          <Field label="Nom de la boutique" value={name} onChangeText={setName} placeholder="Ex. : Fleurs de Marie" />
+          <Field label="Nom de la boutique" value={name} onChangeText={setName} placeholder="Ex. : Chez Marie" />
           <Field label="Code postal" value={postalCode} onChangeText={(v) => { setPostalCode(v.replace(/\D/g, '').slice(0, 5)); setPicked(null); }} keyboardType="number-pad" placeholder="Ex. : 13001" />
           <Field label="Ville" value={city} onChangeText={(v) => { setCity(v); setPicked(null); }} placeholder="Ex. : Marseille" />
           <ShopFinder name={name} postalCode={postalCode} city={city} picked={picked} onPick={pick} onUnpick={() => setPicked(null)} />

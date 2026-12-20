@@ -259,8 +259,7 @@
   }
 })();
 
-// Offre fondateur : le compteur lit le vrai nombre de places restantes (le même que l'appli).
-// Si la lecture échoue, le chiffre écrit dans la page reste affiché.
+// Offre fondateur : cachée quand les 15 places sont prises (le nombre exact n'est jamais affiché).
 (() => {
   const blocks = document.querySelectorAll('.founder-offer');
   if (!blocks.length || !window.fetch) return;
@@ -269,19 +268,9 @@
   fetch(URL, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: '{}' })
     .then(r => (r.ok ? r.json() : null))
     .then(left => {
-      if (typeof left !== 'number' || left < 0 || left > 15) return;
-      if (left === 0) {
-        blocks.forEach(b => (b.style.display = "none"));
-        document.querySelectorAll('.fo-after').forEach(p => (p.style.display = "none"));
-        return;
-      }
-      blocks.forEach(b => {
-        const num = b.querySelector('.fo-num');
-        if (num) num.innerHTML = `<b>${left}</b> ${left > 1 ? 'places restantes' : 'place restante'}`;
-        b.querySelectorAll('.fo-bar i').forEach((dot, i) => dot.classList.toggle('x', i >= left));
-        const when = b.querySelector('.fo-when');
-        if (when) when.textContent = 'Compteur en direct';
-      });
+      if (left !== 0) return;
+      blocks.forEach(b => (b.style.display = "none"));
+      document.querySelectorAll('.fo-after').forEach(p => (p.style.display = "none"));
     })
     .catch(() => {});
 })();

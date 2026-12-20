@@ -4,7 +4,10 @@ import { BackButton, Badge, Body, Button, Card, Field, IconTile, Notice, Title }
 import { CheckIcon, PencilIcon, PersonIcon, VideoIcon } from '../components/icons';
 import { colors, fonts } from '../lib/theme';
 import { useApp } from '../lib/store';
-import { approvePost, FriendlyError, NotConfiguredError, pendingPosts, rejectPost, type ApprovePoints } from '../lib/api';
+import { approvePost, FriendlyError, NotConfiguredError, pendingPosts, rejectPost, schedulePendingPost, type ApprovePoints } from '../lib/api';
+import { SchedulePicker } from '../components/SchedulePicker';
+import { dayKey, dayLabel, parseDayKey, scheduledTime } from '../lib/planning';
+import type { Post } from '../lib/types';
 import { PointsScene } from '../components/PointsScene';
 import { unlockSounds } from '../lib/sfx';
 import { deVille, type PendingPost } from '../lib/team';
@@ -13,7 +16,8 @@ import { deVille, type PendingPost } from '../lib/team';
 export function Review() {
   const { back, refreshTeam, prefs } = useApp();
   // Le patron vient de publier le post d'un employé : les points de cette personne et de l'équipe montent.
-  const [celebrate, setCelebrate] = useState<ApprovePoints | null>(null);
+  // `day` : le post a été programmé pour ce jour (pas encore publié).
+  const [celebrate, setCelebrate] = useState<(ApprovePoints & { day?: string }) | null>(null);
   const [posts, setPosts] = useState<PendingPost[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ title: string; text?: string; tone: 'green' | 'orange' | 'red' } | null>(null);
@@ -48,8 +52,8 @@ export function Review() {
                   <CheckIcon size={36} />
                 </View>
               </View>
-              <Title size={28} style={{ textAlign: 'center' }}>C'est publié !</Title>
-              <Body soft center>{`Le post de ${celebrate.by} est en ligne. ${celebrate.gained ? `+${celebrate.gained} points pour ${celebrate.by} et pour l'équipe.` : ''}`}</Body>
+              <Title size={28} style={{ textAlign: 'center' }}>{celebrate.day ? "C'est programmé !" : "C'est publié !"}</Title>
+              <Body soft center>{`${celebrate.day ? `Le post de ${celebrate.by} partira ${dayLabel(parseDayKey(celebrate.day)).toLowerCase()}.` : `Le post de ${celebrate.by} est en ligne.`} ${celebrate.gained ? `+${celebrate.gained} points pour ${celebrate.by} et pour l'équipe.` : ''}`}</Body>
             </View>
           )}
           footer={<Button title={posts && posts.length ? 'Voir le post suivant' : 'Continuer'} onPress={() => setCelebrate(null)} style={{ minHeight: 60, marginTop: 8 }} />}
@@ -80,15 +84,15 @@ export function Review() {
         <ReviewCard
           key={p.id}
           post={p}
-          onDone={(result, points) => { setDone(result); removeFromList(p.id); if (points?.gained) setCelebrate(points); }}
+          onDone={(result, points, day) => { setDone(result); removeFromList(p.id); if (points?.gained) setCelebrate({ ...points, day }); }}
         />
       ))}
     </ScrollView>
   );
 }
 
-function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: string; text?: string; tone: 'green' | 'orange' | 'red' }, points?: ApprovePoints | null) => void }) {
-  const { team, switchShop, go } = useApp();
+function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: string; text?: string; tone: 'green' | 'orange' | 'red' }, points?: ApprovePoints | null, day?: string) => void }) {
+  const { business, upsertPost, prefs, team, switchShop, go } = useApp();
   // Plusieurs boutiques : on dit clairement pour laquelle est ce post (et sur quels comptes il partira).
   const shop = (team?.shops.length ?? 0) > 1 ? team?.shops.find((s) => s.id === post.shopId) : undefined;
   const place = shop?.city ? `boutique ${deVille(shop.city)}` : null;
@@ -98,7 +102,7 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
   const [editing, setEditing] = useState(false);
   const [refusing, setRefusing] = useState(false);
   const [note, setNote] = useState('');
-  const [busy, setBusy] = useState<'publish' | 'reject' | null>(null);
+  const [busy, setBusy] = useState<'publish' | 'reject' | 'schedule' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const story = post.kind === 'story';
 
@@ -123,6 +127,33 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
       setError(e instanceof NotConfiguredError
         ? "La publication sur Instagram et Facebook n'est pas encore branchée. Le post reste ici, à valider."
         : e instanceof FriendlyError ? e.message : 'La publication a échoué. Réessayez.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Programmer : le post attend le jour choisi dans le planning ; ce jour-là, un appui sur « Publier ». */
+  async function schedule(day: string) {
+    setBusy('schedule');
+    setError(null);
+    unlockSounds();
+    const at = scheduledTime(day, prefs.hour).toISOString();
+    try {
+      const text = caption.trim();
+      const res = await schedulePendingPost(post.id, text, at);
+      // Boutique ouverte : le post entre tout de suite dans son planning. Une autre boutique le reçoit à son ouverture.
+      if (post.shopId === business?.id) {
+        const p: Post = {
+          id: post.id, kind: 'post', mediaType: post.mediaType, imageUri: res.imageUrl ?? post.mediaUrls[0] ?? '', photoCount: res.photoCount,
+          caption: text, hashtags: post.hashtags, platforms: post.platforms.length ? post.platforms : ['instagram', 'facebook'],
+          status: 'scheduled', scheduledFor: at, createdAt: post.submittedAt, publications: [], reviewState: 'approved',
+        };
+        upsertPost(p);
+      }
+      const label = dayLabel(parseDayKey(day)).toLowerCase();
+      onDone({ tone: 'green', title: `Programmé pour ${day === dayKey(new Date()) ? "aujourd'hui" : label}.`, text: `Le post de ${post.by} vous attendra dans le planning${post.shopName ? ` de ${post.shopName}` : ''}.` }, res.points, day);
+    } catch (e) {
+      setError(e instanceof NotConfiguredError ? "La programmation n'est pas encore activée sur le serveur." : e instanceof FriendlyError ? e.message : "Le post n'a pas pu être programmé. Réessayez.");
     } finally {
       setBusy(null);
     }
@@ -202,7 +233,8 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
         </View>
       ) : (
         <>
-          <Button title={place ? `Publier pour la ${place}` : 'Publier'} icon={<CheckIcon size={20} />} loading={busy === 'publish'} disabled={!caption.trim() && !story} onPress={publish} style={{ minHeight: 60 }} />
+          <Button title={place ? `Publier pour la ${place}` : 'Publier'} icon={<CheckIcon size={20} />} loading={busy === 'publish'} disabled={(!caption.trim() && !story) || busy === 'schedule'} onPress={publish} style={{ minHeight: 60 }} />
+          {!story && !editing && <SchedulePicker hour={prefs.hour} busy={busy === 'schedule'} disabled={!caption.trim() || busy === 'publish'} onSchedule={schedule} />}
           {!story && !editing && <Button title="Modifier le texte" kind="secondary" icon={<PencilIcon size={18} color={colors.green} />} onPress={() => setEditing(true)} />}
           <Button title="Refuser" kind="danger" onPress={() => setRefusing(true)} />
         </>

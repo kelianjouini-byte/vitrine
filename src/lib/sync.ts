@@ -17,6 +17,10 @@ export interface RemotePost {
   image_urls: string[] | null;
   created_at: string;
   published_at: string | null;
+  /** Post programmé : le jour et l'heure prévus. */
+  scheduled_at?: string | null;
+  /** Réseaux choisis (utile pour un post programmé, pas encore publié). */
+  platforms?: Platform[] | null;
   /** Validation par un patron (post d'un employé). */
   review_state?: 'pending' | 'approved' | 'rejected' | null;
   review_note?: string | null;
@@ -52,11 +56,36 @@ function toPublications(r: RemotePost): PublicationResult[] {
  * - Un post publié qui n'existe que sur le serveur (autre téléphone) : il est ajouté.
  * - Les posts propres au téléphone (stories, posts prévus, brouillons) sont gardés tels quels.
  */
-export function mergePosts(local: Post[], remote: RemotePost[]): Post[] {
+export function mergePosts(local: Post[], remote: RemotePost[], opts: { patron?: boolean } = {}): Post[] {
   const byId = new Map(local.map((p) => [p.id, p]));
   for (const r of remote) {
     const mine = byId.get(r.id);
+    // Post d'un employé programmé par un patron : il arrive dans le planning de chaque patron, sur tous ses téléphones.
+    const teamScheduled = r.status === 'scheduled' && r.review_state === 'approved' && !!r.scheduled_at;
+    if (!mine && teamScheduled && opts.patron) {
+      byId.set(r.id, {
+        id: r.id,
+        kind: 'post',
+        mediaType: r.media_type ?? 'photo',
+        imageUri: r.imageUrl ?? '',
+        photoCount: r.media_type === 'video' ? 1 : Math.max(1, r.image_urls?.length ?? 1),
+        caption: r.instagram_caption ?? '',
+        hashtags: r.hashtags ?? [],
+        platforms: r.platforms?.length ? r.platforms : ['instagram', 'facebook'],
+        status: 'scheduled',
+        scheduledFor: r.scheduled_at,
+        createdAt: r.created_at,
+        publications: [],
+        reviewState: 'approved',
+      });
+      continue;
+    }
     if (mine) {
+      // Un patron a programmé ou publié ailleurs le post d'un employé : ce téléphone le suit.
+      if (mine.status === 'scheduled' && mine.reviewState === 'approved' && r.status === 'scheduled' && r.scheduled_at) {
+        byId.set(r.id, { ...mine, scheduledFor: r.scheduled_at, imageUri: /^https?:/.test(mine.imageUri) ? r.imageUrl ?? mine.imageUri : mine.imageUri });
+        continue;
+      }
       // Post envoyé au patron et refusé : on le dit à l'employé, avec le petit mot du patron.
       if (r.review_state === 'rejected' && mine.reviewState !== 'rejected') {
         byId.set(r.id, { ...mine, status: 'cancelled', reviewState: 'rejected', reviewNote: r.review_note ?? null });

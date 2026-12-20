@@ -40,6 +40,8 @@ export interface PlanDay {
   holiday: CommercialEvent | null;
   /** Jour férié à annoncer avec le post de ce jour (1 ou 2 jours avant). */
   announce: CommercialEvent | null;
+  /** Dates utiles qui commencent ce jour-là : vacances scolaires, pont, changement d'heure... */
+  dates: CommercialEvent[];
 }
 
 /** « 11 novembre », « Lundi de Pâques » (sans « Jour férié : »). */
@@ -146,8 +148,9 @@ const weekIndex = (start: Date) => Math.floor(Date.UTC(start.getFullYear(), star
  * Les 7 jours de la semaine qui commence le lundi `start`, avec le conseil, l'idée et les choix du commerçant.
  * `events` : les fêtes à venir du commerce (upcomingEvents), pour préparer la prochaine.
  * `holidays` : les jours fériés (upcomingHolidays), annoncés aux clients 1 ou 2 jours avant.
+ * `dates` : les dates utiles (usefulDates), montrées le jour où elles commencent.
  */
-export function buildWeek(b: Business, start: Date, choices: PlanChoices, events: CommercialEvent[], holidays: CommercialEvent[] = []): PlanDay[] {
+export function buildWeek(b: Business, start: Date, choices: PlanChoices, events: CommercialEvent[], holidays: CommercialEvent[] = [], dates: CommercialEvent[] = []): PlanDay[] {
   const closedDays = b.closedDays ?? [];
   const rhythm = weekRhythm(closedDays);
   const pIdeas = postIdeas(splitProducts(b.specialties));
@@ -156,7 +159,7 @@ export function buildWeek(b: Business, start: Date, choices: PlanChoices, events
     const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
     const key = dayKey(date);
     const choice = choices[key] ?? {};
-    return { key, date, advice, kind: choice.kind ?? advice, closed: closedDays.includes(i), idea: null, storyIdea: null, occasion: null, feteDay: false, holiday: null, announce: null };
+    return { key, date, advice, kind: choice.kind ?? advice, closed: closedDays.includes(i), idea: null, storyIdea: null, occasion: null, feteDay: false, holiday: null, announce: null, dates: dates.filter((e) => dayKey(e.date) === key) };
   });
 
   // Le jour même d'une fête : un post ET une story, même si la boutique est fermée (le commerçant peut changer).
@@ -245,6 +248,12 @@ export function statusAfterPublish(publications: PublicationResult[]): PostStatu
 export function reminderDate(key: string, hour: number): Date {
   const d = parseDayKey(key);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour, 0);
+}
+
+/** Heure prévue d'un post programmé : l'heure du rappel ; aujourd'hui, si elle est passée, tout de suite. */
+export function scheduledTime(key: string, hour: number, now = new Date()): Date {
+  const when = reminderDate(key, hour);
+  return key === dayKey(now) && when < now ? now : when;
 }
 
 export interface PlanReminder {

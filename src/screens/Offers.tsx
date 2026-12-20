@@ -15,7 +15,7 @@ import {
 } from '../lib/api';
 import { AiTextsMeter } from '../components/AiTexts';
 import {
-  chooseLabel, daysLeft, euros, frenchDate, isBigTeam, isLiveStatus, offersFrom, offersToShow, offerTitle, placesLeftText, statusText, teamOffer, TRIAL_DAYS, TRIAL_REPORT_DAYS_BEFORE, yearlySaving, type BillingStatus, type FounderOffer, type Offer, type PlanId,
+  chooseLabel, daysLeft, euros, frenchDate, isBigTeam, isLiveStatus, offersFrom, offersToShow, offerTitle, statusText, teamOffer, TRIAL_DAYS, TRIAL_REPORT_DAYS_BEFORE, yearlySaving, type BillingStatus, type FounderOffer, type Offer, type PlanId,
 } from '../lib/billing';
 import { loadPendingCode, normalizeCode, REFEREE_DISCOUNT_CENTS, REFEREE_DISCOUNT_MONTHS } from '../lib/referral';
 
@@ -165,6 +165,7 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
     }
   }
   const monthlyCents = offers.find((o) => o.id === 'monthly')?.priceCents ?? 3900;
+  const annualCents = offers.find((o) => o.id === 'annual')?.priceCents ?? 0;
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 48 }}>
@@ -246,10 +247,13 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
             />
           ))}
           <Body soft size={15}>Tout est compris : les textes écrits par l'IA, la publication sur Instagram et Facebook, les fêtes de votre métier, le planning et le bilan du mois.</Body>
+          {founder?.eligible && annualCents ? (
+            <Body soft size={15}>{`Une fois les places fondateur parties : ${euros(monthlyCents)} par mois sans engagement, ou ${euros(annualCents)} par mois avec un engagement d'un an.`}</Body>
+          ) : null}
           {team && (
             <>
               <Label>Une grande équipe ?</Label>
-              <OfferCard key={team.id} offer={team} selected={chosen.id === team.id} saving={0} normalCents={monthlyCents} advised={bigTeam} onPress={() => setChoice(team.id)} />
+              <OfferCard key={team.id} offer={team} selected={chosen.id === team.id} saving={0} normalCents={monthlyCents} normalTexts={offers.find((o) => o.id === 'monthly')?.aiTexts} advised={bigTeam} onPress={() => setChoice(team.id)} />
             </>
           )}
 
@@ -274,7 +278,7 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
                   onChangeText={(t) => { setCode(t); if (normalizeCode(t) !== referral?.code) setReferral(null); setCodeError(null); }}
                   autoCapitalize="characters"
                   autoCorrect={false}
-                  placeholder="Par exemple FLEURS-7K4Q9"
+                  placeholder="Par exemple MARIE-7K4Q9"
                   error={codeError ?? undefined}
                   hint="Un commerçant vous a donné son code ? Tapez-le ici."
                 />
@@ -312,8 +316,8 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
   );
 }
 
-function OfferCard({ offer, selected, saving, founder, normalCents, advised, onPress }: {
-  offer: Offer; selected: boolean; saving: number; founder?: FounderOffer | null; normalCents: number; advised?: boolean; onPress: () => void;
+function OfferCard({ offer, selected, saving, founder, normalCents, normalTexts = 150, advised, onPress }: {
+  offer: Offer; selected: boolean; saving: number; founder?: FounderOffer | null; normalCents: number; normalTexts?: number; advised?: boolean; onPress: () => void;
 }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }}>
@@ -331,33 +335,30 @@ function OfferCard({ offer, selected, saving, founder, normalCents, advised, onP
         {(saving > 0 || founder || advised) && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 34 }}>
             {saving > 0 && <Badge tone="orange" text={`${euros(saving)} d'économie par an`} />}
-            {founder && <Badge tone="orange" text={placesLeftText(founder.left)} />}
+            {founder && <Badge tone="orange" text={`Réservée aux ${founder.places} premières boutiques`} />}
             {advised && <Badge tone="green" text="Conseillé pour votre équipe" />}
           </View>
         )}
         <Text style={{ fontFamily: fonts.title, fontSize: 32, fontWeight: '600', color: colors.text }}>
           {euros(offer.priceCents)}<Text style={{ fontFamily: fonts.body, fontSize: 17, fontWeight: '500', color: colors.textSoft }}> par mois</Text>
-          {founder && normalCents > offer.priceCents && (
-            <Text style={{ fontFamily: fonts.body, fontSize: 18, fontWeight: '500', color: colors.textSoft, textDecorationLine: 'line-through' }}>  {euros(normalCents)}</Text>
-          )}
         </Text>
+        {founder && normalCents > offer.priceCents && <Body soft size={15}>au lieu de {euros(normalCents)}</Body>}
         <Body soft size={15}>
           {founder
             ? 'Sans engagement. Ce prix reste le vôtre tant que vous restez abonné.'
             : offer.commitmentMonths ? `Engagement ${offer.commitmentMonths === 12 ? "d'un an" : `de ${offer.commitmentMonths} mois`}, payé chaque mois.` : 'Sans engagement. Vous arrêtez quand vous voulez.'}
         </Body>
-        {offer.id === 'team' && <Body soft size={15}>Pour une grande boutique avec beaucoup d'employés : supérette, grande surface, franchise.</Body>}
+        {offer.id === 'team' && <Body soft size={15}>{`Pour une grande boutique avec beaucoup d'employés : supérette, grande surface, franchise. La différence : ${offer.aiTexts} textes par mois au lieu de ${normalTexts}, pour que toute l'équipe puisse publier.`}</Body>}
         <Body size={15} style={{ fontWeight: '600' }}>{aiTextsLine(offer.aiTexts)}</Body>
-        {founder && <PlacesBar founder={founder} />}
         {offer.extraShopCents > 0 && offer.id !== 'team' && <Body soft size={15}>Plusieurs boutiques : {euros(offer.extraShopCents)} par mois pour chaque boutique en plus.</Body>}
       </Card>
     </Pressable>
   );
 }
 
-/** « Employés illimités. 150 textes écrits par l'IA chaque mois (environ 5 par jour). » */
+/** « 150 textes écrits par l'IA chaque mois (environ 5 par jour). Vos employés sont compris. » */
 function aiTextsLine(n: number): string {
-  return `Employés illimités. ${n} textes écrits par l'IA chaque mois (environ ${Math.round(n / 30)} par jour).`;
+  return `${n} textes écrits par l'IA chaque mois (environ ${Math.round(n / 30)} par jour). Vos employés sont compris.`;
 }
 
 /**
@@ -403,23 +404,6 @@ function SwitchTeam({ current, team, offers, busy, onSwitch, shops, nowTotal }: 
           <Button title="Non, garder mon offre" kind="ghost" onPress={() => setConfirm(false)} />
         </>
       ) : <Button title={`Passer à ${team.name}`} kind="secondary" onPress={() => setConfirm(true)} />}
-    </View>
-  );
-}
-
-/** Compteur de l'offre fondateur : une pastille par place, orange quand elle est prise. */
-function PlacesBar({ founder }: { founder: FounderOffer }) {
-  const taken = Math.min(founder.places, founder.places - founder.left);
-  return (
-    <View style={{ gap: 6, marginTop: 4 }} accessible accessibilityLabel={`${taken} places prises sur ${founder.places}`}>
-      <View style={{ flexDirection: 'row', gap: 4 }}>
-        {Array.from({ length: founder.places }, (_, i) => (
-          <View key={i} style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: i < taken ? colors.orange : 'rgba(36,51,43,0.1)' }} />
-        ))}
-      </View>
-      <Body soft size={14}>
-        Limitée aux {founder.places} premières boutiques.{taken > 0 ? ` ${taken === 1 ? '1 est déjà prise' : `${taken} sont déjà prises`}.` : ''}
-      </Body>
     </View>
   );
 }

@@ -4,7 +4,9 @@ import { Badge, Body, Card, Chevron, ClosedDaysPicker, Label, PostThumb, Title }
 import { BackIcon, ChevronIcon } from '../components/icons';
 import { colors, fonts, glassSurface, radius } from '../lib/theme';
 import { useApp } from '../lib/store';
-import { upcomingEvents, upcomingHolidays } from '../lib/events';
+import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
+import { MyDates } from '../components/MyDates';
+import { UpcomingDates } from '../components/UpcomingDates';
 import { buildWeek, dayKey, DAY_NAMES, postsOfDay, WEEK_GOAL, weekCount, weekday, weekLabel, weekStart, type PlanDay } from '../lib/planning';
 
 export const KIND_BADGE = {
@@ -22,14 +24,14 @@ export function Planning() {
   const [offset, setOffset] = useState(0);
   const today = dayKey(new Date());
   const start = useMemo(() => weekStart(new Date(), offset), [offset]);
-  const days = useMemo(() => buildWeek(b, start, planChoices, upcomingEvents(b, start, 2, b.postalCode), upcomingHolidays(start, 2, b.postalCode)), [b, start, planChoices]);
+  const days = useMemo(() => buildWeek(b, start, planChoices, upcomingEvents(b, start, 2, b.postalCode), upcomingHolidays(start, 2, b.postalCode), usefulDates(start, 2, b.postalCode)), [b, start, planChoices]);
   const count = weekCount(posts, days);
   const closed = b.closedDays ?? [];
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }}>
       <Title size={30}>Ma semaine</Title>
-      <Body soft>Votre semaine, jour par jour. Touchez un jour pour préparer votre post à l'avance.</Body>
+      <Body soft>Votre semaine, jour par jour. Touchez un jour pour programmer un post.</Body>
 
       <View style={{ ...glassSurface, borderRadius: radius.lg - 2, flexDirection: 'row', alignItems: 'center', padding: 6 }}>
         <WeekArrow dir="prev" disabled={offset <= -4} onPress={() => setOffset(offset - 1)} />
@@ -58,6 +60,9 @@ export function Planning() {
         <Body soft size={15}>Vitrine n'y conseille rien : ce sont vos jours de repos.</Body>
         <ClosedDaysPicker value={closed} onChange={(next) => saveBusiness({ ...b, closedDays: next })} />
       </Card>
+
+      <MyDates />
+      <UpcomingDates />
     </ScrollView>
   );
 }
@@ -111,11 +116,12 @@ function DayRow({ day, isToday, past, posts, onPress }: { day: PlanDay; isToday:
       {shown && <PostThumb post={shown} width={46} height={46} />}
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-          {!gone && <Badge text={shown ? (shown.kind === 'story' ? 'Story' : 'Post') : k.text} tone={shown ? (shown.kind === 'story' ? 'sand' : 'green') : k.tone} />}
-          {ready && <Badge text="Prévu" tone="green" />}
+          {!gone && <Badge text={shown ? (shown.kind === 'story' ? 'Story' : shown.mediaType === 'video' ? 'Reel' : 'Post') : k.text} tone={shown ? (shown.kind === 'story' ? 'sand' : 'green') : k.tone} />}
+          {ready && <Badge text="Programmé" tone="green" />}
           {done && <Badge text="Publié" tone="green" />}
-          {!shown && !gone && day.occasion && <Badge text={day.occasion.name} tone="orange" />}
+          {!gone && day.occasion && (!shown || dayKey(day.occasion.date) === dayKey(day.date)) && <Badge text={day.occasion.name} tone="orange" />}
           {day.holiday && <Badge text="Férié" tone="green" />}
+          {!gone && day.dates.map((e) => <Badge key={e.id} text={e.name} tone="sand" />)}
         </View>
         <Body soft size={15} style={{ lineHeight: 20 }}>{line}</Body>
       </View>
