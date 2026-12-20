@@ -36,7 +36,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
   };
   const connected = connections.filter((c) => c.status === 'connected').length;
   // Le prochain post programmé (le plus proche en date).
-  const scheduled = posts.filter((p) => p.status === 'scheduled').sort((a, b) => (a.scheduledFor ?? a.createdAt).localeCompare(b.scheduledFor ?? b.createdAt))[0];
+  const allScheduled = posts.filter((p) => p.status === 'scheduled').sort((a, b) => (a.scheduledFor ?? a.createdAt).localeCompare(b.scheduledFor ?? b.createdAt));
+  const scheduled = allScheduled[0];
   // Petit téléphone : le gros bouton et la carte « Première étape » se font plus petits, pour que « Publier » reste visible.
   const win = useWindowDimensions();
   const compact = win.height < 720 || win.width < 360;
@@ -133,8 +134,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
           <Card onPress={() => { go({ name: 'planning' }); go({ name: 'planDay', day: dayKey(new Date(scheduled.scheduledFor ?? scheduled.createdAt)) }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <IconTile size={40}><CheckIcon size={20} color={colors.green} /></IconTile>
             <View style={{ flex: 1 }}>
-              <Body style={{ fontWeight: '700' }}>{scheduledDue ? 'Votre post vous attend' : 'Un post est programmé'}</Body>
-              <Body soft size={15}>Prévu le {new Date(scheduled.scheduledFor ?? scheduled.createdAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Body>
+              <Body style={{ fontWeight: '700' }}>{scheduledDue ? 'Votre post vous attend' : allScheduled.length > 1 ? `${allScheduled.length} posts sont programmés` : 'Un post est programmé'}</Body>
+              <Body soft size={15}>{scheduledDue || allScheduled.length < 2 ? 'Prévu le' : 'Le prochain :'} {new Date(scheduled.scheduledFor ?? scheduled.createdAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Body>
             </View>
             <Chevron />
           </Card>
