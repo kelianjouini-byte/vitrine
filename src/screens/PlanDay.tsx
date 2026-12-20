@@ -238,7 +238,7 @@ export function PlanDay({ day: key }: { day: string }) {
           </View>
 
           {hasPost && (
-            <Button title={isToday ? 'Faire mon post' : 'Préparer maintenant'} icon={<CameraIcon size={22} />} style={{ minHeight: 64 }}
+            <Button title={isToday ? 'Faire mon post' : 'Programmer un post'} icon={<CameraIcon size={22} />} style={{ minHeight: 64 }}
               onPress={() => go({ name: 'create', idea: idea ?? undefined, occasionId: day.occasion?.id, plannedFor: isToday ? undefined : key, note: day.announce ? holidayNote(b, day.announce) : undefined })} />
           )}
           {hasStory && !storyDone && storyPart}

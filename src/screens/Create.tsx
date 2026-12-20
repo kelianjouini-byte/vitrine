@@ -644,7 +644,7 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
 
       {plannedLabel ? (
         <>
-          <Button title={`Prévoir pour ${DAY_NAMES[weekday(parseDayKey(plannedFor!))].toLowerCase()}`} icon={<CheckIcon size={20} />} loading={busy} onPress={() => keepForLater()} style={{ minHeight: 64 }} />
+          <Button title={`Programmer pour ${DAY_NAMES[weekday(parseDayKey(plannedFor!))].toLowerCase()}`} icon={<CheckIcon size={20} />} loading={busy} onPress={() => keepForLater()} style={{ minHeight: 64 }} />
           <Button title={canPublish ? 'Publier maintenant' : 'Envoyer au patron maintenant'} kind="secondary" disabled={busy || blocked} onPress={publish} />
         </>
       ) : canPublish ? (

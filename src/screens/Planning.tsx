@@ -29,7 +29,7 @@ export function Planning() {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }}>
       <Title size={30}>Ma semaine</Title>
-      <Body soft>Votre semaine, jour par jour. Touchez un jour pour préparer votre post à l'avance.</Body>
+      <Body soft>Votre semaine, jour par jour. Touchez un jour pour programmer un post.</Body>
 
       <View style={{ ...glassSurface, borderRadius: radius.lg - 2, flexDirection: 'row', alignItems: 'center', padding: 6 }}>
         <WeekArrow dir="prev" disabled={offset <= -4} onPress={() => setOffset(offset - 1)} />
@@ -111,10 +111,10 @@ function DayRow({ day, isToday, past, posts, onPress }: { day: PlanDay; isToday:
       {shown && <PostThumb post={shown} width={46} height={46} />}
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-          {!gone && <Badge text={shown ? (shown.kind === 'story' ? 'Story' : 'Post') : k.text} tone={shown ? (shown.kind === 'story' ? 'sand' : 'green') : k.tone} />}
-          {ready && <Badge text="Prévu" tone="green" />}
+          {!gone && <Badge text={shown ? (shown.kind === 'story' ? 'Story' : shown.mediaType === 'video' ? 'Reel' : 'Post') : k.text} tone={shown ? (shown.kind === 'story' ? 'sand' : 'green') : k.tone} />}
+          {ready && <Badge text="Programmé" tone="green" />}
           {done && <Badge text="Publié" tone="green" />}
-          {!shown && !gone && day.occasion && <Badge text={day.occasion.name} tone="orange" />}
+          {!gone && day.occasion && (!shown || dayKey(day.occasion.date) === dayKey(day.date)) && <Badge text={day.occasion.name} tone="orange" />}
           {day.holiday && <Badge text="Férié" tone="green" />}
         </View>
         <Body soft size={15} style={{ lineHeight: 20 }}>{line}</Body>
