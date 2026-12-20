@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { Body, Chevron, IconTile } from './ui';
 import { CheckIcon, ChevronDownIcon, PlusIcon, StoreIcon } from './icons';
-import { colors, fonts, glassSurface } from '../lib/theme';
+import { colors, fonts } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { shopLabel } from '../lib/team';
 
@@ -18,15 +18,22 @@ export function ShopSwitcher() {
 
   return (
     <>
+      {/* Bande bien visible : dans quelle boutique on est, et « Changer » pour passer à une autre. */}
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`Boutique ouverte : ${shopLabel(business, true)}. Changer de boutique`}
-        style={({ pressed }) => ({ ...glassSurface, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, minHeight: 44, opacity: pressed ? 0.85 : 1 })}
+        accessibilityLabel={`Vous êtes dans la boutique ${shopLabel(business, true)}. Changer de boutique`}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 22, minHeight: 64, backgroundColor: colors.green, opacity: pressed ? 0.9 : 1 })}
       >
-        <StoreIcon size={20} color={colors.greenDark} />
-        <Text numberOfLines={1} style={{ color: colors.greenDark, fontWeight: '600', fontSize: 15, fontFamily: fonts.body, maxWidth: 240 }}>{shopLabel(business, true)}</Text>
-        <ChevronDownIcon size={18} color={colors.greenDark} />
+        <StoreIcon size={26} color={colors.white} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontFamily: fonts.body }}>Vous êtes dans</Text>
+          <Text numberOfLines={1} style={{ color: colors.white, fontWeight: '700', fontSize: 20, fontFamily: fonts.body }}>{business.city || business.businessName}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 }}>
+          <Text style={{ color: colors.white, fontWeight: '700', fontSize: 15, fontFamily: fonts.body }}>Changer</Text>
+          <ChevronDownIcon size={16} color={colors.white} />
+        </View>
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>

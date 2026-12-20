@@ -11,11 +11,11 @@ import { daysUntil, inDaysLabel, upcomingEvents, upcomingHolidays } from '../lib
 import { announceDate, dayKey, holidayAnswer } from '../lib/planning';
 import { MonthReportCard } from '../components/MonthReportCard';
 import { ShopSwitcher } from '../components/ShopSwitcher';
-import { deVille } from '../lib/team';
 import { PhotoButton } from '../components/PhotoButton';
 import { MediaCard } from '../components/CreateChoice';
 import { Platform } from 'react-native';
-import { PersonIcon, SendIcon } from '../components/icons';
+import { PeopleIcon, PersonIcon, SendIcon } from '../components/icons';
+import { namesList } from '../lib/team';
 import { Bar, PointsPill } from '../components/PointsScene';
 import { frNumber, levelOf, postsLeft } from '../lib/points';
 import { DecorScroll, SeasonDecor, useSeason } from '../components/SeasonDecor';
@@ -133,8 +133,6 @@ export function Home({ open = false }: { open?: boolean } = {}) {
         <View style={{ flex: 1 }}>
           <Body size={17} style={{ color: colors.greenDark, fontWeight: '600' }}>{season?.season.greeting ?? 'Bonjour'} {team?.firstName ?? b.ownerFirstName}</Body>
           <Title size={30}>{b.businessName}</Title>
-          {/* Plusieurs boutiques (souvent le même nom) : la ville dit laquelle est ouverte. */}
-          {(team?.shops.length ?? 0) > 1 && b.city ? <Body size={16} style={{ color: colors.greenDark, fontWeight: '600' }}>{`Boutique ${deVille(b.city)}`}</Body> : null}
           {trialLeft !== null && trialLeft > TRIAL_REPORT_DAYS_BEFORE && (
             <Body soft size={15} style={{ marginTop: 2 }}>{`Essai gratuit : encore ${trialLeft} jours`}</Body>
           )}
@@ -158,6 +156,18 @@ export function Home({ open = false }: { open?: boolean } = {}) {
             <Body soft size={15}>Préparé{pending > 1 ? 's' : ''} par votre équipe</Body>
           </View>
           <Text style={{ color: colors.orangeText, fontWeight: '700', fontSize: 16, fontFamily: fonts.body }}>Voir</Text>
+        </Card>
+      )}
+
+      {/* Patron de plusieurs boutiques : tous ses employés et ce qu'ils proposent, boutique par boutique. */}
+      {isPatron && (team?.shops.length ?? 0) > 1 && (
+        <Card onPress={() => go({ name: 'team' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <IconTile size={44}><PeopleIcon size={22} color={colors.green} /></IconTile>
+          <View style={{ flex: 1 }}>
+            <Body style={{ fontWeight: '700' }}>Mes employés</Body>
+            <Body soft size={15}>{`Toutes mes boutiques : ${namesList((team?.shops ?? []).map((s) => s.city || s.businessName))}`}</Body>
+          </View>
+          <Chevron />
         </Card>
       )}
 
