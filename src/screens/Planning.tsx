@@ -24,14 +24,6 @@ export function Planning() {
   const start = useMemo(() => weekStart(new Date(), offset), [offset]);
   const days = useMemo(() => buildWeek(b, start, planChoices, upcomingEvents(b, start, 2, b.postalCode), upcomingHolidays(start, 2, b.postalCode)), [b, start, planChoices]);
   const count = weekCount(posts, days);
-  // Cette semaine : seulement ce qui reste à faire d'ici dimanche (pas « 3 posts » quand il ne reste qu'un jour à post).
-  const left = useMemo(() => {
-    const rest = days.filter((d) => d.key >= today);
-    return {
-      post: rest.filter((d) => d.kind === 'post' || d.kind === 'both').length,
-      story: rest.filter((d) => d.kind === 'story' || d.kind === 'both').length,
-    };
-  }, [days, today]);
   const closed = b.closedDays ?? [];
 
   return (
@@ -53,8 +45,8 @@ export function Planning() {
       </View>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Counter value={count.post} goal={WEEK_GOAL.post} left={offset === 0 ? left.post : undefined} one="post" many="posts" />
-        <Counter value={count.story} goal={WEEK_GOAL.story} left={offset === 0 ? left.story : undefined} one="story" many="stories" feminine />
+        <Counter value={count.post} goal={WEEK_GOAL.post} one="post" many="posts" />
+        <Counter value={count.story} goal={WEEK_GOAL.story} one="story" many="stories" feminine />
       </View>
 
       {days.map((d) => (
@@ -83,13 +75,11 @@ function WeekArrow({ dir, disabled, onPress }: { dir: 'prev' | 'next'; disabled:
  * Objectif de la semaine, dit de façon encourageante : jamais de « 0 / 3 » mis en avant.
  * Rien de fait : « 3 posts conseillés ». En cours : « 1 sur 3 ». Atteint : « 3 sur 3, bravo ».
  */
-function Counter({ value, goal, left, one, many, feminine }: { value: number; goal: number; left?: number; one: string; many: string; feminine?: boolean }) {
+function Counter({ value, goal, one, many, feminine }: { value: number; goal: number; one: string; many: string; feminine?: boolean }) {
   const done = value >= goal;
-  // Rien de fait cette semaine : ce qui reste conseillé d'ici dimanche (« Encore 1 post »).
-  const todo = left === undefined ? goal : Math.min(goal, left);
+  const big = value === 0 ? `${goal} ${goal > 1 ? many : one}` : `${value} sur ${goal}`;
   const e = feminine ? 'es' : 's';
-  const big = value === 0 ? (left === undefined ? `${goal} ${many}` : todo === 0 ? `0 ${one}` : `Encore ${todo} ${todo > 1 ? many : one}`) : `${value} sur ${goal}`;
-  const small = value === 0 ? (left === undefined ? `conseillé${e} cette semaine` : todo === 0 ? 'Rien de prévu, reposez-vous' : "d'ici dimanche") : done ? 'Bravo, objectif atteint' : `${many} fait${e} cette semaine`;
+  const small = value === 0 ? `conseillé${e} cette semaine` : done ? 'Bravo, objectif atteint' : `${many} fait${e} cette semaine`;
   return (
     <View style={{ ...glassSurface, flex: 1, borderRadius: radius.md, padding: 12, gap: 2 }}>
       <Text style={{ fontFamily: fonts.title, fontSize: 20, fontWeight: '700', color: done ? colors.green : colors.text }}>{big}</Text>

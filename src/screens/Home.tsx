@@ -3,7 +3,7 @@ import { Animated, Pressable, Text, useWindowDimensions, View, type ScrollViewIn
 import { Body, Button, Card, Chevron, DateTile, IconTile, Label, Notice, Title } from '../components/ui';
 import { takePhoto, takePhotos, takeVideo, takeVideos } from '../lib/photo';
 import { accountState, FriendlyError } from '../lib/api';
-import { BulbIcon, ChartUpIcon, CheckIcon, GearIcon, ImageIcon, LinkIcon, StarIcon, StoreIcon, VideoIcon } from '../components/icons';
+import { BulbIcon, ChartUpIcon, CheckIcon, GearIcon, ImageIcon, LinkIcon, StarIcon, StoreIcon } from '../components/icons';
 import { daysLeft, euros, isLiveStatus, offersFrom, TRIAL_REPORT_DAYS_BEFORE } from '../lib/billing';
 import { colors, fonts, glassSurface } from '../lib/theme';
 import { useApp } from '../lib/store';
@@ -35,7 +35,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
     go({ name: 'planDay', day: ann >= dayKey(new Date()) ? ann : dayKey(next.date) });
   };
   const connected = connections.filter((c) => c.status === 'connected').length;
-  const scheduled = posts.find((p) => p.status === 'scheduled');
+  // Le prochain post programmé (le plus proche en date).
+  const scheduled = posts.filter((p) => p.status === 'scheduled').sort((a, b) => (a.scheduledFor ?? a.createdAt).localeCompare(b.scheduledFor ?? b.createdAt))[0];
   // Petit téléphone : le gros bouton et la carte « Première étape » se font plus petits, pour que « Publier » reste visible.
   const win = useWindowDimensions();
   const compact = win.height < 720 || win.width < 360;
@@ -132,7 +133,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
           <Card onPress={() => { go({ name: 'planning' }); go({ name: 'planDay', day: dayKey(new Date(scheduled.scheduledFor ?? scheduled.createdAt)) }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <IconTile size={40}><CheckIcon size={20} color={colors.green} /></IconTile>
             <View style={{ flex: 1 }}>
-              <Body style={{ fontWeight: '700' }}>{scheduledDue ? 'Votre post vous attend' : 'Un post est prêt'}</Body>
+              <Body style={{ fontWeight: '700' }}>{scheduledDue ? 'Votre post vous attend' : 'Un post est programmé'}</Body>
               <Body soft size={15}>Prévu le {new Date(scheduled.scheduledFor ?? scheduled.createdAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Body>
             </View>
             <Chevron />
@@ -227,11 +228,13 @@ export function Home({ open = false }: { open?: boolean } = {}) {
             <MediaCard kind="video" active={opening === 'video'} onPress={shootVideo} delay={120} />
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Button title="Mes photos" kind="secondary" icon={<ImageIcon size={20} color={colors.green} />} onPress={() => fromGallery('photo')} style={{ flex: 1, paddingHorizontal: 8 }} />
-            <Button title="Mes vidéos" kind="secondary" icon={<VideoIcon size={20} color={colors.green} />} onPress={() => fromGallery('video')} style={{ flex: 1, paddingHorizontal: 8 }} />
+            <Button title="Ma galerie" kind="secondary" icon={<ImageIcon size={20} color={colors.green} />} onPress={() => fromGallery('photo')} style={{ flex: 1, paddingHorizontal: 8 }} />
+            <Button title="Ma galerie" kind="secondary" icon={<ImageIcon size={20} color={colors.green} />} onPress={() => fromGallery('video')} style={{ flex: 1, paddingHorizontal: 8 }} />
           </View>
         </View>
       )}
+
+      {scheduled && !scheduledDue && scheduledCard}
 
       {/* Employé : son niveau. Tout le monde : l'objectif commun de l'équipe (pas de classement). */}
       {!isPatron && level && points && (
@@ -354,7 +357,6 @@ export function Home({ open = false }: { open?: boolean } = {}) {
             </Card>
           </View>}
         </View>
-        {scheduled && !scheduledDue && scheduledCard}
       </View>
     </Animated.ScrollView>
     </DecorScroll.Provider>

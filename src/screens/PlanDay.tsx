@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { BackButton, Badge, Body, Button, Card, Chip, IconTile, Label, Notice, PostThumb, Title } from '../components/ui';
+import { BackButton, Badge, Body, Button, Card, Chip, IconTile, Label, Notice, PostThumb, Title, unconnectedPlatforms } from '../components/ui';
 import { BulbIcon, CameraIcon, ClockIcon, RefreshIcon, StoryIcon } from '../components/icons';
 import { colors } from '../lib/theme';
 import { useApp } from '../lib/store';
@@ -17,7 +17,7 @@ import type { Post, PublicationResult } from '../lib/types';
 
 /** Un jour du planning : le conseil de Vitrine, ou le post préparé à l'avance. */
 export function PlanDay({ day: key }: { day: string }) {
-  const { business, posts, prefs, planChoices, setDayChoice, go, back, upsertPost, saveBusiness, canPublish, refreshTeam } = useApp();
+  const { business, posts, prefs, planChoices, setDayChoice, go, back, upsertPost, saveBusiness, canPublish, refreshTeam, connections } = useApp();
   const b = business!;
   const date = parseDayKey(key);
   const day = useMemo(() => buildWeek(b, weekStart(date), planChoices, upcomingEvents(b, weekStart(date), 2, b.postalCode), upcomingHolidays(weekStart(date), 2, b.postalCode)).find((d) => d.key === key)!, [b, key, planChoices]);
@@ -94,12 +94,16 @@ export function PlanDay({ day: key }: { day: string }) {
     </View>
   );
 
+  const dayName = isToday ? "aujourd'hui" : DAY_NAMES[weekday(date)].toLowerCase();
   const honest = (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       <ClockIcon size={20} color={colors.green} />
-      <Body soft size={15} style={{ flex: 1 }}>
-        {notificationsSupported ? `${when}, Vitrine vous le rappellera. ` : 'Dans l\'application sur téléphone, Vitrine vous le rappelle le jour venu. '}
-        La publication toute seule arrivera dès que la connexion Instagram et Facebook sera ouverte.
+      <Body size={15} style={{ flex: 1 }}>
+        {isToday
+          ? "C'est le jour : il ne reste qu'à appuyer sur « Publier maintenant »."
+          : notificationsSupported
+            ? `${when}, Vitrine vous enverra un rappel. Vous n'aurez qu'à appuyer sur « Publier ».`
+            : `Ouvrez Vitrine ${dayName} : votre post vous attendra sur l'accueil. Vous n'aurez qu'à appuyer sur « Publier ».`}
       </Body>
     </View>
   );
@@ -116,6 +120,7 @@ export function PlanDay({ day: key }: { day: string }) {
   );
 
   // Un post est déjà préparé pour ce jour.
+  const notConnected = !!ready && canPublish && unconnectedPlatforms(ready.platforms, connections).length > 0;
   if (ready) {
     return (
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}>
@@ -123,7 +128,7 @@ export function PlanDay({ day: key }: { day: string }) {
         <Card style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Badge text="Post" tone="green" />
-            <Badge text="Prévu" tone="green" />
+            <Badge text="Programmé" tone="green" />
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <PostThumb post={ready} width={96} height={120} />
@@ -133,9 +138,17 @@ export function PlanDay({ day: key }: { day: string }) {
             </View>
           </View>
         </Card>
-        <Card style={{ gap: 10 }}>{honest}</Card>
+        {!(isToday && notConnected) && <Card style={{ gap: 10 }}>{honest}</Card>}
         {error && <Notice tone="orange" title="Pas encore possible" text={error} />}
-        <Button title={canPublish ? 'Publier maintenant' : 'Envoyer au patron'} onPress={() => publishReady(ready)} loading={publishing} style={{ minHeight: 64 }} />
+        {notConnected ? (
+          <>
+            <Notice tone="orange" title="Instagram et Facebook ne sont pas encore connectés"
+              text={isToday ? 'Connectez-les, puis revenez ici pour publier. Votre post reste programmé en attendant.' : 'Connectez-les avant le jour prévu : votre post reste programmé en attendant.'} />
+            <Button title="Connecter mes réseaux" onPress={() => go({ name: 'settings' })} style={{ minHeight: 64 }} />
+          </>
+        ) : (
+          <Button title={canPublish ? 'Publier maintenant' : 'Envoyer au patron'} onPress={() => publishReady(ready)} loading={publishing} style={{ minHeight: 64 }} />
+        )}
         <Button title="Retirer du planning" kind="ghost" onPress={() => unplan(ready)} disabled={publishing} />
         <Body soft size={15} center>Le post retiré reste dans « Mes posts ».</Body>
         {day.kind === 'both' && !storyDone && (
