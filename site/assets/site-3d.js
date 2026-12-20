@@ -111,6 +111,7 @@
   const heroParts = box ? [
     ...[...box.querySelectorAll('.chip')].map((el, i) => ({ el, k: [-22, -30, -16, -26][i] || -20 })),
     { el: document.getElementById('phone'), k: 10 },
+    { el: document.getElementById('hearts'), k: 10 },   // les cœurs suivent le téléphone, sinon ils partent à côté du cœur
     { el: document.getElementById('shopScene'), k: -12 },
   ].filter(p => p.el) : [];
   const blobs = [...document.querySelectorAll('.blobs span')].map((el, i) => ({ el, k: [46, -38, 30][i] || 30 }));
