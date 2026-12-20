@@ -92,3 +92,10 @@ export function shopsLabel(ids: string[], shops: { id?: string; city: string; bu
   if (mine.length >= shops.length) return shops.length > 1 ? 'Toutes les boutiques' : shops[0]?.businessName ?? '';
   return namesList(mine.map((s) => s.city || s.businessName));
 }
+
+/** « d'Aubagne », « de Marseille » : pour écrire « votre boutique d'Aubagne ». */
+export function deVille(city: string): string {
+  const c = city.trim();
+  if (!c) return '';
+  return /^[aeiouyhàâäéèêëîïôöùûü]/i.test(c) ? `d'${c}` : `de ${c}`;
+}

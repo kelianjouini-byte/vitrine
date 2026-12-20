@@ -10,6 +10,7 @@ import { isBackendConfigured } from '../lib/config';
 import { chooseMetaPage, metaConfigured, metaLoginUrl, metaPendingPages, NotConfiguredError, FriendlyError, type MetaPageChoice } from '../lib/api';
 import type { Platform } from '../lib/types';
 import { takeMetaReturn } from '../lib/metaReturn';
+import { deVille } from '../lib/team';
 import { MetaTutorial } from './MetaTutorial';
 
 /**
@@ -30,8 +31,9 @@ function redirectUri(): string {
 }
 
 /** Message simple selon la raison renvoyée par le serveur après la connexion. */
-function failureText(url: string): string {
+function failureText(url: string, here: string): string {
   const reason = /[?&]reason=([^&#]+)/.exec(url)?.[1];
+  if (reason === 'page_used') return `Sur Facebook, il faut cocher la Page de ${here}. Touchez « Réessayer » : la petite vidéo vous montre où.`;
   if (reason === 'no_page') return "Aucune Page Facebook n'a été trouvée. Créez une Page pour votre boutique, puis réessayez.";
   if (reason === 'no_instagram') return "Facebook est connecté, mais votre Instagram n'est pas encore relié à votre Page. Passez Instagram en compte professionnel, reliez-le à la Page, puis réessayez.";
   if (reason === 'expired') return 'La connexion a pris trop de temps. Réessayez.';
@@ -39,12 +41,27 @@ function failureText(url: string): string {
   return 'Vérifiez que votre Instagram est un compte professionnel relié à votre Page Facebook, puis réessayez.';
 }
 
+/** Ville de l'autre boutique renvoyée par le serveur (« …&shop=Aix-en-Provence »). */
+function usedByFrom(url: string): string {
+  const m = /[?&]shop=([^&#]+)/.exec(url)?.[1];
+  try { return m ? decodeURIComponent(m.replace(/\+/g, ' ')) : ''; } catch { return ''; }
+}
+
 export function NetworkCards() {
-  const { connections, refreshConnections } = useApp();
+  const { connections, refreshConnections, business, team } = useApp();
+  // Plusieurs boutiques : on écrit partout laquelle on connecte (« votre boutique d'Aubagne »).
+  const many = (team?.shops.length ?? 0) > 1 && Boolean(business?.city);
+  const here = many ? `votre boutique ${deVille(business?.city ?? '')}` : 'votre boutique';
+  // Facebook se souvient des Pages déjà autorisées : pour en ajouter une, il faut passer par « Modifier les paramètres ».
+  const hint = `Sur Facebook, cochez la Page de ${here}. Si Facebook affiche « Modifier les paramètres », touchez-le d'abord.`;
+  // Juste après la connexion : on montre sur quelle Page et quel Instagram la boutique publiera.
+  const [confirm, setConfirm] = useState(false);
+  // Retour de Facebook en échec (adresse « …?status=error&reason=… ») : le message s'écrit à l'affichage.
+  const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // null = on demande au serveur ; false = pas encore branché (« Bientôt disponible »).
   const [ready, setReady] = useState<boolean | null>(isBackendConfigured ? null : false);
-  const [message, setMessage] = useState<{ tone: 'orange' | 'red' | 'green'; title: string; text?: string } | null>(null);
+  const [message, setMessage] = useState<{ tone: 'orange' | 'red' | 'green'; title: string; text?: string; retry?: boolean } | null>(null);
   // Le compte gère plusieurs Pages : le commerçant choisit celle de sa boutique.
   const [choices, setChoices] = useState<MetaPageChoice[] | null>(null);
   const [choosing, setChoosing] = useState<string | null>(null);
@@ -69,14 +86,16 @@ export function NetworkCards() {
       if (pages.length) setChoices(pages);
       else setMessage({ tone: 'red', title: "La connexion n'a pas abouti", text: 'Le choix a expiré. Réessayez.' });
     } else {
-      setMessage(url.includes('status=ok')
-        ? { tone: 'green', title: 'Votre boutique est connectée.' }
-        : { tone: 'red', title: "La connexion n'a pas abouti", text: failureText(url) });
+      if (url.includes('status=ok')) setConfirm(true);
+      // Le texte est écrit à l'affichage : la boutique ouverte n'est pas toujours connue à ce moment-là.
+      else setFailure(url);
     }
   }
 
   async function connect() {
     setMessage(null);
+    setFailure(null);
+    setConfirm(false);
     setBusy(true);
     try {
       const redirect = redirectUri();
@@ -103,11 +122,11 @@ export function NetworkCards() {
       const hasIg = await chooseMetaPage(page.id);
       await refreshConnections();
       setChoices(null);
-      setMessage(hasIg
-        ? { tone: 'green', title: 'Votre boutique est connectée.' }
-        : { tone: 'orange', title: 'Facebook est connecté', text: "Cette Page n'a pas d'Instagram relié. Passez Instagram en compte professionnel, reliez-le à la Page, puis reconnectez." });
+      if (hasIg) setConfirm(true);
+      else setMessage({ tone: 'orange', title: 'Facebook est connecté', text: "Cette Page n'a pas d'Instagram relié. Passez Instagram en compte professionnel, reliez-le à la Page, puis reconnectez." });
     } catch (e) {
-      setChoices(null);
+      // Page déjà prise par une autre boutique : on laisse la liste ouverte pour en choisir une autre.
+      if (!(e instanceof FriendlyError && /déjà celle/.test(e.message))) setChoices(null);
       setMessage({ tone: 'red', title: 'Nous avons besoin de votre attention', text: e instanceof FriendlyError ? e.message : 'Réessayez dans un instant.' });
     } finally {
       setChoosing(null);
@@ -118,13 +137,14 @@ export function NetworkCards() {
     return (
       <View style={{ gap: 12 }}>
         <Body style={{ fontWeight: '700' }} size={18}>Sur quelle Page publier ?</Body>
-        <Body soft size={14}>Votre compte gère plusieurs Pages. Choisissez celle de votre boutique.</Body>
+        <Body soft size={14}>{`Votre compte gère plusieurs Pages. Choisissez celle de ${here}.`}</Body>
+        {message && <Notice {...message} />}
         {choices.map((p) => (
-          <Card key={p.id} onPress={choosing ? undefined : () => pick(p)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <Card key={p.id} onPress={choosing || p.usedBy ? undefined : () => pick(p)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, opacity: p.usedBy ? 0.55 : 1 }}>
             <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: '#E7F0FD', alignItems: 'center', justifyContent: 'center' }}><FacebookIcon color="#1877F2" /></View>
             <View style={{ flex: 1 }}>
               <Body style={{ fontWeight: '700' }}>{p.name}</Body>
-              <Body soft size={14}>{p.instagram ? `Instagram : ${p.instagram}` : 'Pas d\'Instagram relié'}</Body>
+              <Body soft size={14}>{p.usedBy ? `Déjà la Page de votre boutique ${deVille(p.usedBy)}` : p.instagram ? `Instagram : ${p.instagram}` : 'Pas d\'Instagram relié'}</Body>
             </View>
             {choosing === p.id ? <Badge text="Un instant..." tone="green" /> : null}
           </Card>
@@ -149,7 +169,41 @@ export function NetworkCards() {
     );
   };
 
+  const usedBy = failure ? usedByFrom(failure) : '';
+  const shown = message ?? (failure ? {
+    tone: 'red' as const,
+    title: usedBy ? `Cette Page est déjà celle de votre boutique ${deVille(usedBy)}` : "La connexion n'a pas abouti",
+    text: failureText(failure, here),
+    retry: true,
+  } : null);
+
   const allConnected = ['instagram', 'facebook'].every((p) => connections.find((c) => c.platform === p)?.status === 'connected');
+  const nameOf = (platform: Platform) => connections.find((c) => c.platform === platform && c.status === 'connected')?.accountName;
+
+  if (confirm && (nameOf('facebook') || nameOf('instagram'))) {
+    return (
+      <View style={{ gap: 12 }}>
+        <Card style={{ gap: 10, borderWidth: 1.5, borderColor: colors.green }}>
+          <Body style={{ fontWeight: '700' }} size={18}>{`${here.charAt(0).toUpperCase()}${here.slice(1)} publiera sur :`}</Body>
+          {nameOf('facebook') ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <FacebookIcon color="#1877F2" />
+              <Body style={{ flex: 1 }}>{`Facebook : ${nameOf('facebook')}`}</Body>
+            </View>
+          ) : null}
+          {nameOf('instagram') ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <InstagramIcon color="#C13584" />
+              <Body style={{ flex: 1 }}>{`Instagram : ${nameOf('instagram')}`}</Body>
+            </View>
+          ) : null}
+        </Card>
+        <Button title="C'est bon" onPress={() => setConfirm(false)} />
+        <Button title="Ce n'est pas la bonne Page" kind="ghost" onPress={() => { setConfirm(false); setTutorial(true); }} />
+        <MetaTutorial visible={tutorial} hint={many ? hint : undefined} onClose={() => setTutorial(false)} onGo={() => { setTutorial(false); connect(); }} />
+      </View>
+    );
+  }
 
   return (
     <View style={{ gap: 12 }}>
@@ -158,15 +212,16 @@ export function NetworkCards() {
       {!allConnected && ready === false && (
         <Notice tone="orange" title="Bientôt disponible" text="La connexion à Instagram et Facebook arrive très bientôt. Vos posts restent gardés dans « Mes posts » en attendant." />
       )}
-      {!allConnected && ready !== false && (
+      {!allConnected && ready !== false && !shown?.retry && (
         <Button title="Connecter Instagram et Facebook" kind="secondary" onPress={() => setTutorial(true)} loading={busy || ready === null} />
       )}
       {allConnected && ready !== false && (
         // Déjà connecté : sert à accepter de nouvelles autorisations ou à changer de Page.
         <Button title="Reconnecter" kind="ghost" onPress={() => setTutorial(true)} loading={busy} />
       )}
-      {message && <Notice {...message} />}
-      <MetaTutorial visible={tutorial} onClose={() => setTutorial(false)} onGo={() => { setTutorial(false); connect(); }} />
+      {shown && <Notice {...shown} />}
+      {shown?.retry && <Button title="Réessayer" onPress={() => setTutorial(true)} />}
+      <MetaTutorial visible={tutorial} hint={many ? hint : undefined} onClose={() => setTutorial(false)} onGo={() => { setTutorial(false); connect(); }} />
       <Body soft size={13}>Instagram doit être un compte professionnel relié à votre Page Facebook.</Body>
     </View>
   );

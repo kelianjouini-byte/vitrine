@@ -705,6 +705,8 @@ export interface MetaPageChoice {
   name: string;
   /** Le compte Instagram relié à cette Page (ex. « @vitrine »), ou null. */
   instagram: string | null;
+  /** Ville de l'autre boutique du patron qui publie déjà sur cette Page (elle ne peut pas servir deux fois). */
+  usedBy?: string | null;
 }
 
 /** Le compte gère plusieurs Pages : la liste à choisir (sans aucun jeton). */
@@ -722,7 +724,11 @@ export async function chooseMetaPage(pageId: string): Promise<boolean> {
 export async function socialConnections(): Promise<SocialConnection[]> {
   if (!supabase) return [];
   // Vue sans jetons : le client ne voit jamais les jetons Meta.
-  const { data, error } = await supabase.from('social_accounts_public').select('platform, connection_status, account_name');
+  // Patron de plusieurs boutiques : il a le droit de lire les comptes de TOUTES ses boutiques.
+  // On ne garde que ceux de la boutique ouverte, sinon Aubagne afficherait l'Instagram d'Aix comme « connecté ».
+  let query = supabase.from('social_accounts_public').select('platform, connection_status, account_name');
+  if (currentShopId) query = query.eq('business_id', currentShopId);
+  const { data, error } = await query;
   if (error || !data) return [];
   return data.map((r) => ({ platform: r.platform, status: r.connection_status, accountName: r.account_name ?? undefined }));
 }

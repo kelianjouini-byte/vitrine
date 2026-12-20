@@ -290,7 +290,7 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
         </View>
       )}
 
-      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={canPublish ? () => go({ name: 'settings' }) : undefined} />
+      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={canPublish ? () => go({ name: 'connect' }) : undefined} />
       {alsoStory && <Body soft size={15} center>La même vidéo, avec son petit texte, part aussi en story.</Body>}
 
       {error && <Notice tone="red" title="Nous avons besoin de votre attention" text={error} />}

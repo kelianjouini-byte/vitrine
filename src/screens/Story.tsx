@@ -259,7 +259,7 @@ export function Story({ initial }: { initial?: Captured }) {
       )}
       {media.kind === 'video' && media.seconds ? <Body soft size={15} center>Vidéo de {media.seconds} secondes</Body> : null}
 
-      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={canPublish ? () => go({ name: 'settings' }) : undefined} />
+      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={canPublish ? () => go({ name: 'connect' }) : undefined} />
 
       {error && <Notice tone="red" title="Nous avons besoin de votre attention" text={error} />}
 

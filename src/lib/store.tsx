@@ -43,7 +43,8 @@ export type Route =
   | { name: 'team' }
   | { name: 'teamAdd'; role?: 'patron' | 'employe' }
   | { name: 'teamMember'; id: string; code?: string }
-  | { name: 'shopAdd' };
+  | { name: 'shopAdd' }
+  | { name: 'connect'; justAdded?: boolean };
 
 export const TAB_ROUTES = ['home', 'planning', 'fetes', 'posts'] as const;
 
@@ -146,8 +147,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const code = codeFromUrl();
         if (code) await savePendingCode(code);
       }
-      // Retour de la connexion Instagram / Facebook (version web) : on rouvre Réglages, qui affiche le résultat.
-      if (captureMetaReturn()) setStack([{ name: 'home' }, { name: 'settings' }]);
+      // Retour de la connexion Instagram / Facebook (version web) : on rouvre l'écran de connexion, qui affiche le résultat.
+      if (captureMetaReturn()) setStack([{ name: 'home' }, { name: 'connect' }]);
       // Retour de la page de paiement Stripe (version web) : « …/app/abonnement?paiement=ok ».
       if (Platform.OS === 'web' && typeof window !== 'undefined' && /\/abonnement\/?$/.test(window.location.pathname)) {
         const p = new URLSearchParams(window.location.search).get('paiement');

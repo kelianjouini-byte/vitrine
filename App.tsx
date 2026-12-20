@@ -31,6 +31,7 @@ import { Referral } from './src/screens/Referral';
 import { Review } from './src/screens/Review';
 import { Team, TeamAdd, TeamGoalScreen, TeamMemberScreen } from './src/screens/Team';
 import { ShopAdd } from './src/screens/ShopAdd';
+import { Connect } from './src/screens/Connect';
 import { EmployeePaused } from './src/screens/EmployeePaused';
 
 // Polices de la marque (Fraunces pour les titres, Inter pour le texte). Chargées ici, et pas dans index.html,
@@ -114,6 +115,7 @@ function Root() {
         {route.name === 'teamAdd' && <TeamAdd initialRole={route.role} />}
         {route.name === 'teamMember' && <TeamMemberScreen key={route.id} id={route.id} code={route.code} />}
         {route.name === 'shopAdd' && <ShopAdd />}
+        {route.name === 'connect' && <Connect justAdded={route.justAdded} />}
         {route.name === 'teamGoal' && <TeamGoalScreen />}
       </View>
       {isTab && <TabBar />}

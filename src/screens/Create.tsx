@@ -630,7 +630,7 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
         </View>
       )}
 
-      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={canPublish ? () => go({ name: 'settings' }) : undefined} />
+      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={canPublish ? () => go({ name: 'connect' }) : undefined} />
 
       {error && <Notice tone="red" title="Nous avons besoin de votre attention" text={error} />}
 

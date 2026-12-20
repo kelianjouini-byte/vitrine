@@ -11,6 +11,7 @@ import { daysUntil, inDaysLabel, upcomingEvents, upcomingHolidays } from '../lib
 import { announceDate, dayKey, holidayAnswer } from '../lib/planning';
 import { MonthReportCard } from '../components/MonthReportCard';
 import { ShopSwitcher } from '../components/ShopSwitcher';
+import { deVille } from '../lib/team';
 import { PhotoButton } from '../components/PhotoButton';
 import { MediaCard } from '../components/CreateChoice';
 import { Platform } from 'react-native';
@@ -132,6 +133,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
         <View style={{ flex: 1 }}>
           <Body size={17} style={{ color: colors.greenDark, fontWeight: '600' }}>{season?.season.greeting ?? 'Bonjour'} {team?.firstName ?? b.ownerFirstName}</Body>
           <Title size={30}>{b.businessName}</Title>
+          {/* Plusieurs boutiques (souvent le même nom) : la ville dit laquelle est ouverte. */}
+          {(team?.shops.length ?? 0) > 1 && b.city ? <Body size={16} style={{ color: colors.greenDark, fontWeight: '600' }}>{`Boutique ${deVille(b.city)}`}</Body> : null}
           {trialLeft !== null && trialLeft > TRIAL_REPORT_DAYS_BEFORE && (
             <Body soft size={15} style={{ marginTop: 2 }}>{`Essai gratuit : encore ${trialLeft} jours`}</Body>
           )}
@@ -190,7 +193,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
               <Body size={15}>Connectez Instagram et Facebook. Sans eux, Vitrine ne peut rien publier pour vous.</Body>
             </View>
           </View>
-          <Button title="Connecter mes réseaux" onPress={() => go({ name: 'settings' })} style={{ minHeight: 52 }} />
+          <Button title="Connecter mes réseaux" onPress={() => go({ name: 'connect' })} style={{ minHeight: 52 }} />
         </Card>
       )}
 

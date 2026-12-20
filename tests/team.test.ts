@@ -4,7 +4,7 @@ import {
   canPublishDirectly, companyMonthlyCents, isLockedOut, isPatron, LOGIN_CODE_LENGTH, looksLikeEmail, looksLikeLoginCode,
   makeLoginCode, MAX_FAILED_LOGINS, memberShopIds, normalizeEmail, normalizeLoginCode, sameCode,
 } from '../supabase/functions/_shared/team.ts';
-import { namesList, shopsLabel } from '../supabase/functions/_shared/team.ts';
+import { deVille, namesList, shopsLabel } from '../supabase/functions/_shared/team.ts';
 import { referrerCredit } from '../supabase/functions/_shared/referral.ts';
 
 test("le code de connexion fait 6 caractères faciles à lire (pas de 0/O, 1/I/L)", () => {
@@ -81,4 +81,12 @@ test("affichage des boutiques d'un employé", () => {
   assert.equal(shopsLabel(['b2'], shops), 'Marseille');
   assert.equal(shopsLabel(['gone'], shops), 'Aucune boutique');
   assert.equal(namesList(['Aix', 'Marseille', 'Toulon']), 'Aix, Marseille et Toulon');
+});
+
+test('deVille : « d\'Aubagne », « de Marseille » (pour nommer la boutique)', () => {
+  assert.equal(deVille('Aubagne'), "d'Aubagne");
+  assert.equal(deVille('Aix-en-Provence'), "d'Aix-en-Provence");
+  assert.equal(deVille('Hyères'), "d'Hyères");
+  assert.equal(deVille('Marseille'), 'de Marseille');
+  assert.equal(deVille('  '), '');
 });
