@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { BackButton, Badge, Body, Button, Card, Chip, IconTile, Label, Notice, PostThumb, Title } from '../components/ui';
+import { BackButton, Badge, Body, Button, Card, Chip, IconTile, Label, Notice, PostThumb, Title, unconnectedPlatforms } from '../components/ui';
 import { BulbIcon, CameraIcon, ClockIcon, RefreshIcon, StoryIcon } from '../components/icons';
 import { colors } from '../lib/theme';
 import { useApp } from '../lib/store';
-import { upcomingEvents, upcomingHolidays } from '../lib/events';
+import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
 import { HolidayCard } from '../components/HolidayCard';
 import { isBackendConfigured } from '../lib/config';
-import { FriendlyError, NotConfiguredError, publishPost, submitPost } from '../lib/api';
+import { approvePost, FriendlyError, NotConfiguredError, publishPost, publishReel, submitPost } from '../lib/api';
 import { unlockSounds } from '../lib/sfx';
 import { notificationsSupported } from '../lib/notifications';
 import { announceDate, buildWeek, dayKey, dayLabel, DAY_NAMES, holidayAnswer, holidayNote, parseDayKey, postsOfDay, statusAfterPublish, weekday, weekStart, type DayKind } from '../lib/planning';
@@ -17,10 +17,10 @@ import type { Post, PublicationResult } from '../lib/types';
 
 /** Un jour du planning : le conseil de Vitrine, ou le post préparé à l'avance. */
 export function PlanDay({ day: key }: { day: string }) {
-  const { business, posts, prefs, planChoices, setDayChoice, go, back, upsertPost, saveBusiness, canPublish, refreshTeam } = useApp();
+  const { business, posts, prefs, planChoices, setDayChoice, go, back, upsertPost, saveBusiness, canPublish, refreshTeam, connections } = useApp();
   const b = business!;
   const date = parseDayKey(key);
-  const day = useMemo(() => buildWeek(b, weekStart(date), planChoices, upcomingEvents(b, weekStart(date), 2, b.postalCode), upcomingHolidays(weekStart(date), 2, b.postalCode)).find((d) => d.key === key)!, [b, key, planChoices]);
+  const day = useMemo(() => buildWeek(b, weekStart(date), planChoices, upcomingEvents(b, weekStart(date), 2, b.postalCode), upcomingHolidays(weekStart(date), 2, b.postalCode), usefulDates(weekStart(date), 2, b.postalCode)).find((d) => d.key === key)!, [b, key, planChoices]);
   const today = dayKey(new Date());
   const isToday = key === today;
   const past = key < today;
@@ -62,8 +62,17 @@ export function PlanDay({ day: key }: { day: string }) {
     let publications: PublicationResult[];
     try {
       if (!isBackendConfigured) throw new NotConfiguredError('meta');
-      if (!p.imagePaths?.length) throw new FriendlyError("Les photos de ce post ne sont plus disponibles. Préparez-le à nouveau.");
-      publications = await publishPost({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, imagePaths: p.imagePaths, idempotencyKey: p.idempotencyKey ?? Crypto.randomUUID() });
+      const key = p.idempotencyKey ?? Crypto.randomUUID();
+      if (p.reviewState === 'approved') {
+        // Post d'un employé programmé par le patron : ses photos (ou sa vidéo) sont déjà sur le serveur.
+        publications = (await approvePost(p.id, p.caption)).publications;
+      } else if (p.mediaType === 'video') {
+        if (!p.videoPath) throw new FriendlyError("La vidéo de ce Reel n'est plus disponible. Préparez-le à nouveau.");
+        publications = await publishReel({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, videoPath: p.videoPath, coverPath: p.coverPath ?? null, idempotencyKey: key });
+      } else {
+        if (!p.imagePaths?.length) throw new FriendlyError("Les photos de ce post ne sont plus disponibles. Préparez-le à nouveau.");
+        publications = await publishPost({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, imagePaths: p.imagePaths, idempotencyKey: key });
+      }
     } catch (e) {
       const notConfigured = e instanceof NotConfiguredError;
       publications = p.platforms.map((platform) => ({
@@ -94,12 +103,30 @@ export function PlanDay({ day: key }: { day: string }) {
     </View>
   );
 
+  // Vacances, pont, changement d'heure... : une petite carte pour s'en souvenir.
+  const datesInfo = day.dates.length > 0 && (
+    <Card style={{ gap: 8 }}>
+      {day.dates.map((e) => (
+        <View key={e.id} style={{ gap: 2 }}>
+          <Body style={{ fontWeight: '700' }}>{e.name}</Body>
+          <Body soft size={15}>{e.description}</Body>
+        </View>
+      ))}
+    </Card>
+  );
+
+  const dayName = isToday ? "aujourd'hui" : DAY_NAMES[weekday(date)].toLowerCase();
+  const reel = ready?.mediaType === 'video';
+  const what = reel ? 'votre Reel' : 'votre post';
   const honest = (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       <ClockIcon size={20} color={colors.green} />
-      <Body soft size={15} style={{ flex: 1 }}>
-        {notificationsSupported ? `${when}, Vitrine vous le rappellera. ` : 'Dans l\'application sur téléphone, Vitrine vous le rappelle le jour venu. '}
-        La publication toute seule arrivera dès que la connexion Instagram et Facebook sera ouverte.
+      <Body size={15} style={{ flex: 1 }}>
+        {isToday
+          ? "C'est le jour : il ne reste qu'à appuyer sur « Publier maintenant »."
+          : notificationsSupported
+            ? `${when}, Vitrine vous enverra un rappel. Vous n'aurez qu'à appuyer sur « Publier ».`
+            : `Ouvrez Vitrine ${dayName} : ${what} vous attendra sur l'accueil. Vous n'aurez qu'à appuyer sur « Publier ».`}
       </Body>
     </View>
   );
@@ -116,14 +143,16 @@ export function PlanDay({ day: key }: { day: string }) {
   );
 
   // Un post est déjà préparé pour ce jour.
+  const notConnected = !!ready && canPublish && unconnectedPlatforms(ready.platforms, connections).length > 0;
   if (ready) {
     return (
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}>
         {header}
+        {datesInfo}
         <Card style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Badge text="Post" tone="green" />
-            <Badge text="Prévu" tone="green" />
+            <Badge text={reel ? 'Reel' : 'Post'} tone="green" />
+            <Badge text="Programmé" tone="green" />
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <PostThumb post={ready} width={96} height={120} />
@@ -133,9 +162,17 @@ export function PlanDay({ day: key }: { day: string }) {
             </View>
           </View>
         </Card>
-        <Card style={{ gap: 10 }}>{honest}</Card>
+        {!(isToday && notConnected) && <Card style={{ gap: 10 }}>{honest}</Card>}
         {error && <Notice tone="orange" title="Pas encore possible" text={error} />}
-        <Button title={canPublish ? 'Publier maintenant' : 'Envoyer au patron'} onPress={() => publishReady(ready)} loading={publishing} style={{ minHeight: 64 }} />
+        {notConnected ? (
+          <>
+            <Notice tone="orange" title="Instagram et Facebook ne sont pas encore connectés"
+              text={isToday ? `Connectez-les, puis revenez ici pour publier. ${reel ? 'Votre Reel' : 'Votre post'} reste programmé en attendant.` : `Connectez-les avant le jour prévu : ${what} reste programmé en attendant.`} />
+            <Button title="Connecter mes réseaux" onPress={() => go({ name: 'settings' })} style={{ minHeight: 64 }} />
+          </>
+        ) : (
+          <Button title={canPublish ? 'Publier maintenant' : 'Envoyer au patron'} onPress={() => publishReady(ready)} loading={publishing} style={{ minHeight: 64 }} />
+        )}
         <Button title="Retirer du planning" kind="ghost" onPress={() => unplan(ready)} disabled={publishing} />
         <Body soft size={15} center>Le post retiré reste dans « Mes posts ».</Body>
         {day.kind === 'both' && !storyDone && (
@@ -153,6 +190,7 @@ export function PlanDay({ day: key }: { day: string }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}>
       {header}
+      {datesInfo}
 
       {done.length > 0 && (
         <>
@@ -214,7 +252,7 @@ export function PlanDay({ day: key }: { day: string }) {
           </View>
 
           {hasPost && (
-            <Button title={isToday ? 'Faire mon post' : 'Préparer maintenant'} icon={<CameraIcon size={22} />} style={{ minHeight: 64 }}
+            <Button title={isToday ? 'Faire mon post' : 'Programmer un post'} icon={<CameraIcon size={22} />} style={{ minHeight: 64 }}
               onPress={() => go({ name: 'create', idea: idea ?? undefined, occasionId: day.occasion?.id, plannedFor: isToday ? undefined : key, note: day.announce ? holidayNote(b, day.announce) : undefined })} />
           )}
           {hasStory && !storyDone && storyPart}

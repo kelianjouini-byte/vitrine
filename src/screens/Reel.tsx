@@ -17,7 +17,8 @@ import { upcomingEvents } from '../lib/events';
 import { suggestTrack, trackById } from '../lib/music';
 import { hasOverlay } from '../lib/overlay';
 import { videoFrame } from '../lib/media';
-import { statusAfterPublish } from '../lib/planning';
+import { scheduledTime, statusAfterPublish } from '../lib/planning';
+import { SchedulePicker } from '../components/SchedulePicker';
 import { tradeById } from '../lib/trades';
 import { DEFAULT_TONE, toneLabel } from '../lib/business';
 import { audioContext, musicSupported, prepareVideo, preloadFastVideo } from '../lib/videoMusic';
@@ -32,7 +33,7 @@ type Video = Extract<Captured, { kind: 'video' }>;
  * `alsoStory` : la même vidéo part aussi en story.
  */
 export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }) {
-  const { business, back, go, upsertPost, connections, saveBusiness, canPublish, refreshTeam } = useApp();
+  const { business, back, go, upsertPost, connections, saveBusiness, canPublish, refreshTeam, prefs } = useApp();
   const b = business!;
   const occasion = useMemo(() => upcomingEvents(b, new Date(), 1, b.postalCode)[0] ?? null, [b]);
   const suggested = useMemo(() => suggestTrack(occasion ? [occasion] : []), [occasion]);
@@ -58,6 +59,8 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
   const [error, setError] = useState<string | null>(null);
   const [making, setMaking] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
+  // « Programmer » : la vidéo est préparée et gardée sur le serveur pour le jour choisi.
+  const [keeping, setKeeping] = useState(false);
 
   // Dès l'arrivée : une image de la vidéo est envoyée, l'IA écrit la légende et le petit texte en même temps.
   useEffect(() => {
@@ -208,6 +211,30 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
     go({ name: 'published', postId: postId.current, alsoId: alsoStory ? storyId.current : undefined });
   }
 
+  /** Programmer : le Reel est préparé et gardé sur le serveur ; ce jour-là, Vitrine le rappelle, un appui et il part. */
+  async function scheduleReel(day: string) {
+    if (!caption.trim()) return setError('La légende est vide. Écrivez quelques mots ou demandez un autre texte.');
+    setError(null);
+    audioContext();
+    setKeeping(true);
+    try {
+      if (!isBackendConfigured || !(await ensureSession())) throw new NotConfiguredError('serveur');
+      const file = await uploadFinal();
+      localPosts({
+        status: 'scheduled', publications: [], scheduledFor: scheduledTime(day, prefs.hour).toISOString(),
+        videoPath: file.path, coverPath: cover.path, idempotencyKey: idempotencyKey.current,
+      });
+      setSending(false);
+      setKeeping(false);
+      go({ name: 'planning' });
+      go({ name: 'planDay', day });
+    } catch (e) {
+      setSending(false);
+      setKeeping(false);
+      setError(e instanceof NotConfiguredError ? "La programmation n'est pas encore activée sur le serveur." : e instanceof FriendlyError ? e.message : "Le Reel n'a pas pu être gardé. Vérifiez votre connexion et réessayez.");
+    }
+  }
+
   /** Employé : le Reel (et la story) partent chez le patron, qui les publie. */
   async function sendToPatron() {
     try {
@@ -232,7 +259,7 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 24 }}>
         <ActivityIndicator size="large" color={colors.green} />
         <Title size={22} style={{ textAlign: 'center' }}>Envoi de votre vidéo à Vitrine...</Title>
-        <Body soft center>Ensuite, Vitrine publie toute seule : vous pourrez fermer l'application.</Body>
+        <Body soft center>{keeping ? 'Vitrine la garde pour le jour choisi.' : "Ensuite, Vitrine publie toute seule : vous pourrez fermer l'application."}</Body>
       </View>
     );
   }
@@ -296,7 +323,10 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
       {error && <Notice tone="red" title="Nous avons besoin de votre attention" text={error} />}
 
       {canPublish ? (
-        <Button title={alsoStory ? 'Publier le Reel et la story' : 'Publier le Reel'} disabled={writing || blocked} onPress={publish} style={{ minHeight: 64 }} />
+        <>
+          <Button title={alsoStory ? 'Publier le Reel et la story' : 'Publier le Reel'} disabled={writing || blocked} onPress={publish} style={{ minHeight: 64 }} />
+          {!alsoStory && <SchedulePicker hour={prefs.hour} disabled={writing} onSchedule={scheduleReel} />}
+        </>
       ) : (
         <>
           <Button title="Envoyer au patron" icon={<SendIcon size={22} color={colors.white} />} disabled={writing} onPress={publish} style={{ minHeight: 64 }} />

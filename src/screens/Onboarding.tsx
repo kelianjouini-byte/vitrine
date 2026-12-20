@@ -23,7 +23,7 @@ import { normalizePhone, phoneError } from '../lib/phone';
 const STEPS = 4;
 
 export function Onboarding() {
-  const { saveBusiness, restoreFromServer } = useApp();
+  const { saveBusiness, restoreFromServer, refreshBilling } = useApp();
   // Étape 0 : le compte (e-mail + mot de passe), avant la boutique. Sans serveur, on passe directement à la boutique.
   const [hasAccount, setHasAccount] = useState(false);
   const [noShopYet, setNoShopYet] = useState(false);
@@ -151,6 +151,8 @@ export function Onboarding() {
       }
       b.id = await saveBusinessRemote(b);
       await saveBusiness(b);
+      // L'essai commence avec la boutique : l'accueil affiche tout de suite « Essai gratuit : encore 15 jours ».
+      refreshBilling().catch(() => {});
     } catch (e) {
       setSaveError(e instanceof FriendlyError ? e.message : 'Un problème est survenu. Réessayez.');
     } finally {
@@ -213,7 +215,7 @@ export function Onboarding() {
             {noShopYet ? <Body size={15}>Vous êtes connecté. Aucune boutique n'est encore enregistrée sur ce compte : créez-la ci-dessous.</Body> : null}
             <Field label="Votre prénom" value={form.ownerFirstName} onChangeText={(v) => set('ownerFirstName', v)} placeholder="Ex. : Marie" error={errors.ownerFirstName} autoComplete="given-name" />
             <Field label="Votre téléphone" value={form.phone} onChangeText={(v) => set('phone', v)} placeholder="Ex. : 06 12 34 56 78" keyboardType="phone-pad" autoComplete="tel" error={errors.phone} hint="Seule l'équipe Vitrine le voit, pour vous aider si besoin. Il n'est jamais publié." />
-            <Field label="Nom de la boutique" value={form.businessName} onChangeText={(v) => { set('businessName', v); }} placeholder="Ex. : Fleurs de Marie" error={errors.businessName} />
+            <Field label="Nom de la boutique" value={form.businessName} onChangeText={(v) => { set('businessName', v); }} placeholder="Ex. : Chez Marie" error={errors.businessName} />
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1.3 }}><Field label="Code postal" value={form.postalCode} onChangeText={(v) => { set('postalCode', v.replace(/\D/g, '').slice(0, 5)); setPickedShop(null); }} placeholder="Ex. : 13100" keyboardType="number-pad" error={errors.postalCode} /></View>
               <View style={{ flex: 2 }}><Field label="Ville" value={form.city} onChangeText={(v) => { set('city', v); setPickedShop(null); }} placeholder="Ex. : Aix-en-Provence" error={errors.city} /></View>

@@ -12,7 +12,8 @@ export const OVERLAY_SYSTEM_PROMPT = `Tu écris le petit texte posé en gros SUR
 RÈGLES
 - Une seule phrase courte, de 2 à ${OVERLAY_MAX_WORDS} mots, ${OVERLAY_MAX_CHARS} caractères au maximum. Elle doit se lire en une seconde.
 - Elle dit ce que l'on voit ou l'envie que ça donne, avec des mots simples et concrets. Exemples de ton : « Tout juste sortis du four », « Les pivoines sont arrivées », « Prêt pour ce soir ? ».
-- En français, sans hashtag, sans emoji dans la phrase, sans guillemets, sans point final.
+- En français impeccable (accords justes : « une bûche toute douce »), sans hashtag, sans emoji dans la phrase, sans guillemets, sans point final.
+- Ne parle que de ce qui se VOIT sur la photo : pas de bûche si la photo montre des croissants.
 - Jamais de prix, de promotion, de réduction, d'horaire ni de disponibilité inventés. Si le commerçant en donne, tu peux les reprendre tels quels.
 - Pas de mots publicitaires (« incontournable », « sublime », « exceptionnel », « découvrez », « ne ratez pas »...).
 - Propose aussi 4 emojis différents qui vont bien avec la photo et la phrase (le premier est le meilleur).

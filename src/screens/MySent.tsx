@@ -28,7 +28,9 @@ export function MySent() {
 
   const redo = list?.filter((p) => p.reviewState === 'rejected') ?? [];
   const waiting = list?.filter((p) => p.reviewState === 'pending') ?? [];
-  const done = list?.filter((p) => p.reviewState === 'approved') ?? [];
+  // Validé par le patron : programmé pour un jour, ou déjà publié.
+  const planned = list?.filter((p) => p.reviewState === 'approved' && p.status === 'scheduled') ?? [];
+  const done = list?.filter((p) => p.reviewState === 'approved' && p.status !== 'scheduled') ?? [];
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }}>
@@ -65,6 +67,15 @@ export function MySent() {
         <Card key={p.id}>
           <Row p={p} badge={<Badge text={`Chez ${patron}`} tone="orange" />}>
             <Body soft size={14}>{`${when(p.submittedAt)}${p.points ? ` · +${p.points}` : ''}`}</Body>
+          </Row>
+        </Card>
+      ))}
+
+      {planned.length > 0 && <Label>{`Programmé (${planned.length})`}</Label>}
+      {planned.map((p) => (
+        <Card key={p.id}>
+          <Row p={p} badge={<Badge text="Programmé" tone="green" />}>
+            <Body soft size={14}>{`${p.scheduledAt ? `Pour le ${new Date(p.scheduledAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}` : `Validé par ${patron}`}${p.points ? ` · +${p.points} points` : ''}`}</Body>
           </Row>
         </Card>
       ))}

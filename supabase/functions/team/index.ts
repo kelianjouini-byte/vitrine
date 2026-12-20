@@ -13,7 +13,8 @@
 //   - 'new_code'    : {memberId} -> un nouveau code (l'ancien ne marche plus)
 //   - 'remove'      : {memberId} (son accès est supprimé ; ses posts restent dans la boutique)
 //   - 'pending'     : les posts envoyés par les employés, à valider
-//   - 'approve'     : {post_id, caption?} -> publie (texte éventuellement modifié par le patron)
+//   - 'approve'     : {post_id, caption?} -> publie (texte éventuellement modifié par le patron), aussi un post programmé
+//   - 'schedule'    : {post_id, caption?, scheduled_at} -> programmé pour un jour (+50 points), publié ce jour-là par 'approve'
 //   - 'reject'      : {post_id, note?}
 //   - 'add_shop'    : {businessName, businessType, trade?, city, postalCode} -> la boutique ajoutée (prix mis à jour chez Stripe)
 //   - 'remove_shop' : {shopId}
@@ -133,9 +134,31 @@ Deno.serve(handler(async (req) => {
 
   if (action === 'pending') return json({ posts: await pendingPosts(ctx) });
 
-  if (action === 'approve' || action === 'reject') {
+  if (action === 'approve' || action === 'reject' || action === 'schedule') {
     const { data: post } = await db.from('posts').select('*').eq('id', String(body.post_id ?? '')).in('business_id', member.shopIds).maybeSingle();
-    if (!post || post.review_state !== 'pending') throw new HttpError(404, 'not_found', 'Ce post a déjà été traité.');
+    // Un post d'employé programmé par le patron se publie le jour venu par « approve ».
+    const scheduled = !!post && post.review_state === 'approved' && post.status === 'scheduled';
+    if (!post || (post.review_state !== 'pending' && !(action === 'approve' && scheduled))) throw new HttpError(404, 'not_found', 'Ce post a déjà été traité.');
+
+    if (action === 'schedule') {
+      // Programmé pour un jour : rien n'est publié maintenant. Le patron le publie ce jour-là, en un appui.
+      if (post.kind === 'story') throw new HttpError(400, 'bad_request', 'Une story se publie le jour même.');
+      const at = new Date(String(body.scheduled_at ?? ''));
+      const now = Date.now();
+      if (Number.isNaN(at.getTime()) || at.getTime() < now - 86_400_000 || at.getTime() > now + 9 * 86_400_000) {
+        throw new HttpError(400, 'bad_date', 'Choisissez un jour dans la semaine qui vient.');
+      }
+      const caption = str(body.caption, 2000) || post.instagram_caption || '';
+      await db.from('posts').update({
+        review_state: 'approved', reviewed_by: userId, status: 'scheduled', scheduled_at: at.toISOString(),
+        instagram_caption: caption, facebook_caption: caption,
+      }).eq('id', post.id);
+      // Programmé compte comme validé : +50 points pour l'employé (une seule fois, même quand il sera publié).
+      const points = await publishedPoints(ctx, post);
+      const cover = post.media_type === 'video' ? post.image_urls?.[0] : postImagePaths(post)[0];
+      const { data: signed } = cover ? await db.storage.from('post-images').createSignedUrl(cover, 7 * 86_400) : { data: null };
+      return json({ points, imageUrl: signed?.signedUrl ?? null, photoCount: post.media_type === 'video' ? 1 : postImagePaths(post).length });
+    }
 
     if (action === 'reject') {
       await db.from('posts').update({ review_state: 'rejected', review_note: str(body.note, 300) || null, reviewed_by: userId, status: 'cancelled' }).eq('id', post.id);
@@ -154,18 +177,10 @@ Deno.serve(handler(async (req) => {
         caption: str(body.caption, 2000) || post.instagram_caption || '', hashtags: post.hashtags ?? [],
       });
     const ok = publications.some((p) => p.status === 'published');
-    // Rien n'est parti (réseau pas connecté…) : le post reste à valider, le patron pourra réessayer.
-    await db.from('posts').update(ok ? { review_state: 'approved', reviewed_by: userId } : { status: 'awaiting_approval' }).eq('id', post.id);
+    // Rien n'est parti (réseau pas connecté…) : le post reste à valider (ou programmé), le patron pourra réessayer.
+    await db.from('posts').update(ok ? { review_state: 'approved', reviewed_by: userId } : { status: scheduled ? 'scheduled' : 'awaiting_approval' }).eq('id', post.id);
     // Publié : +50 points pour l'employé qui l'a préparé (et pour la barre de l'équipe).
-    let points = null;
-    if (ok && post.created_by) {
-      const { data: author } = await db.from('team_members').select('first_name, role').eq('user_id', post.created_by).eq('company_id', company.id).maybeSingle();
-      if (author?.role === 'employe') {
-        const gained = await award(db, company.id, post.created_by, post.id, 'published', POINTS.published);
-        const summary = await pointsSummary(db, company.id, post.created_by);
-        if (summary) points = { by: author.first_name, gained, ...summary };
-      }
-    }
+    const points = ok ? await publishedPoints(ctx, post) : null;
     return json({ publications, points });
   }
 
@@ -242,6 +257,16 @@ Deno.serve(handler(async (req) => {
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
+
+/** +50 points pour l'employé dont le patron publie (ou programme) le post. null si l'auteur n'est pas un employé. */
+async function publishedPoints({ db, company }: Ctx, post: { id: string; created_by: string | null }) {
+  if (!post.created_by) return null;
+  const { data: author } = await db.from('team_members').select('first_name, role').eq('user_id', post.created_by).eq('company_id', company.id).maybeSingle();
+  if (author?.role !== 'employe') return null;
+  const gained = await award(db, company.id, post.created_by, post.id, 'published', POINTS.published);
+  const summary = await pointsSummary(db, company.id, post.created_by);
+  return summary ? { by: author.first_name as string, gained, ...summary } : null;
+}
 
 /**
  * Donne des points (une seule fois par post et par type). Renvoie les points vraiment donnés.
@@ -394,7 +419,7 @@ async function myPosts({ db, userId }: Ctx) {
     const { data: signed } = path ? await db.storage.from('post-images').createSignedUrl(path, 3600) : { data: null };
     return {
       id: p.id, kind: p.kind, mediaType: p.media_type, caption: p.instagram_caption ?? '', reviewState: p.review_state, reviewNote: p.review_note,
-      status: p.status, submittedAt: p.submitted_at, publishedAt: p.published_at ?? null, shopId: p.business_id,
+      status: p.status, submittedAt: p.submitted_at, publishedAt: p.published_at ?? null, scheduledAt: p.scheduled_at ?? null, shopId: p.business_id,
       points: (pts ?? []).filter((x) => x.post_id === p.id).reduce((a, x) => a + x.points, 0),
       thumbUrl: signed?.signedUrl ?? null,
     };

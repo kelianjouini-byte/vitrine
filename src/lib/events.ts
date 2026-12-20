@@ -6,9 +6,9 @@
  * Ce fichier est volontairement « pur » (aucune dépendance React Native) pour être
  * testé facilement et réutilisé côté serveur (Edge Functions).
  */
-import type { BusinessType } from './types';
+import type { BusinessType, MyDate } from './types';
 
-export type EventCategory = 'fete' | 'religieux' | 'commercial' | 'saison' | 'soldes' | 'ferie';
+export type EventCategory = 'fete' | 'religieux' | 'commercial' | 'saison' | 'soldes' | 'ferie' | 'perso' | 'vacances' | 'pont' | 'repere';
 
 export interface CommercialEvent {
   /** Identifiant unique : clé + année (ex. « noel-2026 »). */
@@ -144,12 +144,12 @@ export function eventsForYear(year: number, postalCode?: string): CommercialEven
 
   const list: Omit<CommercialEvent, 'id' | 'key'>[] = [
     { name: 'Nouvel An', date: d(year, 1, 1), category: 'fete', emoji: '🥂', description: 'Souhaitez une belle année à vos clients.', notifyDaysBefore: 3, strategy: 'Une photo de votre boutique et un mot de remerciement.', relevantFor: 'all' },
-    { name: 'Épiphanie', date: epiphany(year), category: 'religieux', emoji: '👑', description: 'Le temps des galettes des rois.', notifyDaysBefore: 7, strategy: 'Montrez vos galettes et vos fèves.', relevantFor: ['boulangerie', 'patisserie', 'traiteur'] },
+    { name: 'Épiphanie', date: epiphany(year), endDate: d(year, 1, 31), category: 'religieux', emoji: '👑', description: 'Le temps des galettes des rois, tout le mois de janvier.', notifyDaysBefore: 7, strategy: 'Montrez vos galettes et vos fèves.', relevantFor: ['boulangerie', 'patisserie', 'traiteur'] },
     { name: "Soldes d'hiver", date: winter.start, endDate: winter.end, category: 'soldes', emoji: '🏷️', description: '4 semaines de soldes.', notifyDaysBefore: 5, strategy: 'Annoncez vos soldes (avec vos vrais pourcentages).', relevantFor: SALES, note: salesNote },
     { name: 'Chandeleur', date: d(year, 2, 2), category: 'fete', emoji: '🥞', description: "C'est le jour des crêpes.", notifyDaysBefore: 5, strategy: 'Une photo de crêpes ou de vos produits pour les crêpes.', relevantFor: ['boulangerie', 'patisserie', 'epicerie', 'restaurant', 'fromagerie', 'bar'] },
-    { name: 'Saint-Valentin', date: d(year, 2, 14), category: 'fete', emoji: '❤️', description: 'La fête des amoureux.', notifyDaysBefore: 10, strategy: 'Vos plus belles idées cadeaux.', relevantFor: [...GIFTS, 'restaurant', 'barbier'] },
+    { name: 'Saint-Valentin', date: d(year, 2, 14), category: 'fete', emoji: '❤️', description: 'La fête des amoureux.', notifyDaysBefore: 10, strategy: 'Vos plus belles idées cadeaux.', relevantFor: [...GIFTS, 'restaurant', 'barbier', 'boulangerie'] },
     { name: 'Mardi Gras', date: addDays(easter, -47), category: 'fete', emoji: '🎭', description: 'Beignets et déguisements.', notifyDaysBefore: 5, strategy: 'Vos beignets ou une touche festive.', relevantFor: ['boulangerie', 'patisserie', 'restaurant', 'jouets'] },
-    { name: 'Fête des grands-mères', date: nthWeekday(year, 3, 0, 1), category: 'fete', emoji: '👵', description: 'Le premier dimanche de mars : un cadeau pour mamie.', notifyDaysBefore: 7, strategy: 'Une idée cadeau douce et simple.', relevantFor: ['fleuriste', 'chocolatier', 'patisserie', 'beaute', 'bijouterie', 'cadeaux', 'onglerie', 'jardinerie'] },
+    { name: 'Fête des grands-mères', date: nthWeekday(year, 3, 0, 1), category: 'fete', emoji: '👵', description: 'Le premier dimanche de mars : un cadeau pour mamie.', notifyDaysBefore: 7, strategy: 'Une idée cadeau douce et simple.', relevantFor: ['fleuriste', 'chocolatier', 'patisserie', 'boulangerie', 'beaute', 'bijouterie', 'cadeaux', 'onglerie', 'jardinerie'] },
     { name: 'Journée des droits des femmes', date: d(year, 3, 8), category: 'fete', emoji: '💜', description: 'Le 8 mars.', notifyDaysBefore: 5, strategy: 'Mettez en avant les femmes de votre équipe ou de vos producteurs.', relevantFor: ['fleuriste', 'beaute', 'onglerie', 'librairie'] },
     { name: 'Saint-Patrick', date: d(year, 3, 17), category: 'fete', emoji: '☘️', description: 'La fête irlandaise du 17 mars.', notifyDaysBefore: 5, strategy: 'Une ambiance verte et festive.', relevantFor: ['bar', 'restaurant'] },
     { name: 'Arrivée du printemps', date: d(year, 3, 20), category: 'saison', emoji: '🌷', description: 'Le printemps commence autour du 20 mars.', notifyDaysBefore: 5, strategy: 'Vos nouveautés de printemps.', relevantFor: ['fleuriste', 'jardinerie', 'vetements', 'chaussures', 'primeur', 'toilettage', 'opticien', 'pressing', 'cadeaux'] },
@@ -158,8 +158,8 @@ export function eventsForYear(year: number, postalCode?: string): CommercialEven
     { name: 'Journée mondiale du livre', date: d(year, 4, 23), category: 'fete', emoji: '📖', description: 'Le 23 avril.', notifyDaysBefore: 5, strategy: 'Un coup de cœur de lecture.', relevantFor: ['librairie'] },
     { name: 'Fête du Travail', date: d(year, 5, 1), category: 'fete', emoji: '🌿', description: 'Le muguet porte-bonheur.', notifyDaysBefore: 5, strategy: 'Vos brins de muguet (ou un mot sur vos horaires si vous les avez précisés).', relevantFor: ['fleuriste', 'jardinerie'] },
     { name: 'Saint-Honoré', date: d(year, 5, 16), category: 'fete', emoji: '🥐', description: 'Le 16 mai, la fête des boulangers et pâtissiers.', notifyDaysBefore: 5, strategy: 'Montrez votre fournil et votre équipe.', relevantFor: ['boulangerie', 'patisserie'] },
-    { name: 'Fête des mères', date: mothersDay(year), category: 'fete', emoji: '🌸', description: 'Gâtez toutes les mamans.', notifyDaysBefore: 12, strategy: 'Vos plus belles créations pour les mamans.', relevantFor: [...GIFTS, 'restaurant', 'jardinerie', 'traiteur'] },
-    { name: 'Fête des pères', date: fathersDay(year), category: 'fete', emoji: '👔', description: 'Un cadeau pour papa.', notifyDaysBefore: 10, strategy: 'Une idée cadeau pour les papas.', relevantFor: ['caviste', 'chocolatier', 'vetements', 'chaussures', 'coiffure', 'barbier', 'artisan', 'restaurant', 'epicerie', 'boucherie', 'fromagerie', 'bijouterie', 'cadeaux', 'librairie'] },
+    { name: 'Fête des mères', date: mothersDay(year), category: 'fete', emoji: '🌸', description: 'Gâtez toutes les mamans.', notifyDaysBefore: 12, strategy: 'Vos plus belles créations pour les mamans.', relevantFor: [...GIFTS, 'restaurant', 'jardinerie', 'traiteur', 'boulangerie'] },
+    { name: 'Fête des pères', date: fathersDay(year), category: 'fete', emoji: '👔', description: 'Un cadeau pour papa.', notifyDaysBefore: 10, strategy: 'Une idée cadeau pour les papas.', relevantFor: ['caviste', 'chocolatier', 'patisserie', 'boulangerie', 'vetements', 'chaussures', 'coiffure', 'barbier', 'artisan', 'restaurant', 'epicerie', 'boucherie', 'fromagerie', 'bijouterie', 'cadeaux', 'librairie'] },
     { name: 'Fête de la musique', date: d(year, 6, 21), category: 'saison', emoji: '🎶', description: "Le premier soir de l'été.", notifyDaysBefore: 5, strategy: "Une ambiance d'été dans votre boutique.", relevantFor: ['restaurant', 'caviste', 'epicerie', 'bar'] },
     { name: "Soldes d'été", date: summer.start, endDate: summer.end, category: 'soldes', emoji: '☀️', description: '4 semaines de soldes.', notifyDaysBefore: 5, strategy: 'Annoncez vos soldes (avec vos vrais pourcentages).', relevantFor: SALES, note: salesNote },
     { name: 'Saint-Fiacre', date: d(year, 8, 30), category: 'fete', emoji: '🌻', description: 'Le 30 août, la fête des jardiniers.', notifyDaysBefore: 5, strategy: 'Vos plantes et vos conseils de fin d\'été.', relevantFor: ['jardinerie', 'fleuriste'] },
@@ -268,7 +268,7 @@ const CALENDAR_LIKE: Partial<Record<BusinessType, BusinessType>> = {
 };
 
 /** Ce qui définit le calendrier d'un commerce : son métier, et ses occasions choisies s'il est hors liste. */
-export type CalendarProfile = BusinessType | { businessType: BusinessType; occasionKeys?: string[] };
+export type CalendarProfile = BusinessType | { businessType: BusinessType; occasionKeys?: string[]; myDates?: MyDate[] };
 
 export function isRelevant(e: CommercialEvent, profile: CalendarProfile): boolean {
   const own = typeof profile === 'string' ? profile : profile.businessType;
@@ -288,10 +288,28 @@ export function occasionCatalog(year = new Date().getFullYear()): { key: string;
 export function upcomingEvents(profile: CalendarProfile, from: Date = new Date(), months = 12, postalCode?: string): CommercialEvent[] {
   const today = new Date(from.getFullYear(), from.getMonth(), from.getDate());
   const limit = new Date(today.getFullYear(), today.getMonth() + months, today.getDate());
+  const mine = typeof profile === 'string' ? [] : myDateEvents(profile.myDates ?? [], today.getFullYear());
   return [...eventsForYear(today.getFullYear(), postalCode), ...eventsForYear(today.getFullYear() + 1, postalCode)]
     .filter((e) => isRelevant(e, profile))
+    .concat(mine)
     .filter((e) => (e.endDate ?? e.date) >= today && e.date <= limit)
     .sort((a, b) => a.date.getTime() - b.date.getTime());
+}
+
+/** « Mes dates à moi » : chaque date devient une occasion du commerçant (cette année et la suivante si elle revient). */
+export function myDateEvents(dates: MyDate[], year: number): CommercialEvent[] {
+  const out: CommercialEvent[] = [];
+  for (const m of dates) {
+    const years = m.year ? [m.year] : [year, year + 1];
+    for (const y of years) {
+      out.push({
+        id: `perso-${m.id}-${y}`, key: `perso-${m.id}`, name: m.name, date: d(y, m.month, m.day), category: 'perso', emoji: '',
+        description: 'Une date à vous, que vos clients ne connaissent pas encore.', notifyDaysBefore: 5,
+        strategy: 'Parlez-en à vos clients quelques jours avant, puis le jour même.', relevantFor: 'all',
+      });
+    }
+  }
+  return out;
 }
 
 export function daysUntil(date: Date, from: Date = new Date()): number {
@@ -306,7 +324,124 @@ export const shortMonth = (date: Date) => MONTHS[date.getMonth()].replace('.', '
 export const longDate = (date: Date) => `${date.getDate()} ${MONTHS_LONG[date.getMonth()]}`;
 
 export function inDaysLabel(n: number): string {
-  if (n <= 0) return "Aujourd'hui";
+  if (n < 0) return 'En ce moment';
+  if (n === 0) return "Aujourd'hui";
   if (n === 1) return 'Demain';
   return `Dans ${n} jours`;
+}
+
+// ---------------------------------------------------------------- Dates utiles
+/*
+ * Les « dates utiles » du planning : ce ne sont pas des fêtes, mais elles changent la vie d'un commerce.
+ * - les vacances scolaires (selon la zone de la boutique, d'après son code postal) ;
+ * - les ponts (un jour férié un mardi ou un jeudi : beaucoup partent en week-end prolongé) ;
+ * - quelques repères : changement d'heure, fête des voisins, journées du patrimoine.
+ * Fichier « pur » (testé avec node --test).
+ */
+
+export type SchoolZone = 'A' | 'B' | 'C';
+
+/** Départements de chaque zone (académies, calendrier du ministère). La Corse suit la zone A. */
+const ZONES: Record<SchoolZone, string[]> = {
+  // Besançon, Bordeaux, Clermont-Ferrand, Dijon, Grenoble, Limoges, Lyon, Poitiers (+ Corse)
+  A: ['25', '39', '70', '90', '24', '33', '40', '47', '64', '03', '15', '43', '63', '21', '58', '71', '89', '07', '26', '38', '73', '74', '19', '23', '87', '01', '42', '69', '16', '17', '79', '86', '20'],
+  // Aix-Marseille, Amiens, Lille, Nancy-Metz, Nantes, Nice, Normandie, Orléans-Tours, Reims, Rennes, Strasbourg
+  B: ['04', '05', '13', '84', '02', '60', '80', '59', '62', '54', '55', '57', '88', '44', '49', '53', '72', '85', '06', '83', '14', '27', '50', '61', '76', '18', '28', '36', '37', '41', '45', '08', '10', '51', '52', '22', '29', '35', '56', '67', '68'],
+  // Créteil, Montpellier, Paris, Toulouse, Versailles
+  C: ['77', '93', '94', '11', '30', '34', '48', '66', '75', '09', '12', '31', '32', '46', '65', '81', '82', '78', '91', '92', '95'],
+};
+
+/** Zone de vacances d'une boutique. null en outre-mer (calendriers locaux) ou sans code postal. */
+export function schoolZone(postalCode?: string): SchoolZone | null {
+  if (!postalCode || !/^\d{5}$/.test(postalCode) || postalCode.startsWith('97') || postalCode.startsWith('98')) return null;
+  const dep = postalCode.slice(0, 2);
+  return (Object.keys(ZONES) as SchoolZone[]).find((z) => ZONES[z].includes(dep)) ?? null;
+}
+
+type Period = { name: string; start: string; back: string } & Partial<Record<SchoolZone, { start: string; back: string }>>;
+/**
+ * Calendrier officiel (education.gouv.fr). `start` : premier jour de vacances (samedi) ; `back` : jour de la reprise.
+ * À compléter chaque année quand le ministère publie l'année suivante.
+ */
+const SCHOOL_YEARS: Period[][] = [
+  [
+    { name: 'Vacances de la Toussaint', start: '2026-10-17', back: '2026-11-02' },
+    { name: 'Vacances de Noël', start: '2026-12-19', back: '2027-01-04' },
+    { name: "Vacances d'hiver", start: '', back: '', A: { start: '2027-02-13', back: '2027-03-01' }, B: { start: '2027-02-20', back: '2027-03-08' }, C: { start: '2027-02-06', back: '2027-02-22' } },
+    { name: 'Vacances de printemps', start: '', back: '', A: { start: '2027-04-10', back: '2027-04-26' }, B: { start: '2027-04-17', back: '2027-05-03' }, C: { start: '2027-04-03', back: '2027-04-19' } },
+    { name: "Vacances d'été", start: '2027-07-03', back: '2027-09-01' },
+  ],
+];
+
+const parseDay = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+function info(name: string, date: Date, category: CommercialEvent['category'], description: string, strategy: string, endDate?: Date): CommercialEvent {
+  const key = slug(name);
+  return { id: `${key}-${date.getFullYear()}-${date.getMonth() + 1}`, key, name, date, endDate, category, emoji: '', description, notifyDaysBefore: 5, strategy, relevantFor: 'all' };
+}
+
+/** Vacances scolaires de la zone de la boutique (début = premier samedi, fin = veille de la reprise). */
+export function schoolHolidays(postalCode?: string): CommercialEvent[] {
+  const zone = schoolZone(postalCode);
+  if (!zone) return [];
+  return SCHOOL_YEARS.flat().map((p) => {
+    const z = p[zone] ?? { start: p.start, back: p.back };
+    const start = parseDay(z.start);
+    const end = addDays(parseDay(z.back), -1);
+    return info(p.name, start, 'vacances', `Jusqu'au ${end.getDate()} ${MONTHS_LONG[end.getMonth()]}. Les familles ont du temps : ce ne sont plus les mêmes clients, ni les mêmes heures.`,
+      'Montrez ce qui plaît pendant les vacances : goûters, cadeaux, sorties en famille. Dites vos horaires si ils changent.', end);
+  });
+}
+
+/** « Pont de l'Ascension », « Pont du 11 novembre »... */
+function bridgeName(holiday: string): string {
+  if (/^\d/.test(holiday)) return `Pont du ${holiday}`;
+  if (holiday === "Jour de l'An") return "Pont du jour de l'An";
+  if (/^[AEIOUÉ]/.test(holiday)) return `Pont de l'${holiday}`;
+  if (holiday === 'Toussaint') return 'Pont de la Toussaint';
+  return `Pont du ${holiday}`.replace('Pont du Noël', 'Pont de Noël').replace('Pont du Lundi', 'Pont du lundi');
+}
+
+/** Ponts : férié un mardi (pont le lundi) ou un jeudi (pont le vendredi). */
+export function bridges(year: number, postalCode?: string): CommercialEvent[] {
+  const out: CommercialEvent[] = [];
+  for (const h of holidaysForYear(year, postalCode)) {
+    const wd = h.date.getDay();
+    if (wd !== 2 && wd !== 4) continue;
+    const date = addDays(h.date, wd === 2 ? -1 : 1);
+    out.push(info(bridgeName(h.name.replace(/^Jour férié : /, '')), date, 'pont',
+      'Beaucoup de clients partent en week-end prolongé. Ceux qui restent cherchent ce qui est ouvert.',
+      'Dites la veille si vous êtes ouvert ce jour-là, et à quelles heures.'));
+  }
+  return out;
+}
+
+const lastWeekday = (year: number, month: number, weekday: number) => {
+  const d = new Date(year, month, 0);
+  while (d.getDay() !== weekday) d.setDate(d.getDate() - 1);
+  return d;
+};
+
+/** Repères de l'année : changement d'heure, fête des voisins (en général le dernier vendredi de mai), journées du patrimoine. */
+export function landmarks(year: number): CommercialEvent[] {
+  const sep = new Date(year, 8, 1);
+  while (sep.getDay() !== 6) sep.setDate(sep.getDate() + 1);
+  const patrimoine = addDays(sep, 14); // 3e samedi de septembre
+  return [
+    info("Passage à l'heure d'été", lastWeekday(year, 3, 0), 'repere', 'On avance d\'une heure : les soirées sont plus longues.', 'Annoncez vos horaires d\'été si vous fermez plus tard.'),
+    info('Fête des voisins', lastWeekday(year, 5, 5), 'repere', 'En général le dernier vendredi de mai : le quartier se retrouve.', 'Proposez de quoi partager : apéritif, gâteaux, fleurs pour la table.'),
+    info('Journées du patrimoine', patrimoine, 'repere', 'Le 3e week-end de septembre, on se promène en ville.', "Racontez l'histoire de votre boutique ou de votre savoir-faire."),
+    info("Passage à l'heure d'hiver", lastWeekday(year, 10, 0), 'repere', 'On recule d\'une heure : il fait nuit plus tôt.', 'Rappelez vos horaires d\'hiver.'),
+  ];
+}
+
+/** Toutes les dates utiles entre `from` et `months` mois plus tard (une période en cours est gardée). */
+export function usefulDates(from: Date, months: number, postalCode?: string): CommercialEvent[] {
+  const today = startOfDay(from);
+  const limit = new Date(today.getFullYear(), today.getMonth() + months, today.getDate());
+  const y = today.getFullYear();
+  return [...schoolHolidays(postalCode), ...bridges(y, postalCode), ...bridges(y + 1, postalCode), ...landmarks(y), ...landmarks(y + 1)]
+    .filter((e) => (e.endDate ?? e.date) >= today && e.date <= limit)
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
 }

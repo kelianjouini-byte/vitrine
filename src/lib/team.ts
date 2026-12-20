@@ -64,6 +64,8 @@ export interface MySentPost {
   status: string;
   submittedAt: string | null;
   publishedAt: string | null;
+  /** Programmé par le patron : le jour prévu (status « scheduled »). */
+  scheduledAt?: string | null;
   shopId: string;
   points: number;
   thumbUrl: string | null;
