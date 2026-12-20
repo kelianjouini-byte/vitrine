@@ -5,7 +5,7 @@ import { BackButton, Badge, Body, Button, Card, Chip, IconTile, Label, Notice, P
 import { BulbIcon, CameraIcon, ClockIcon, RefreshIcon, StoryIcon } from '../components/icons';
 import { colors } from '../lib/theme';
 import { useApp } from '../lib/store';
-import { upcomingEvents, upcomingHolidays } from '../lib/events';
+import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
 import { HolidayCard } from '../components/HolidayCard';
 import { isBackendConfigured } from '../lib/config';
 import { approvePost, FriendlyError, NotConfiguredError, publishPost, publishReel, submitPost } from '../lib/api';
@@ -20,7 +20,7 @@ export function PlanDay({ day: key }: { day: string }) {
   const { business, posts, prefs, planChoices, setDayChoice, go, back, upsertPost, saveBusiness, canPublish, refreshTeam, connections } = useApp();
   const b = business!;
   const date = parseDayKey(key);
-  const day = useMemo(() => buildWeek(b, weekStart(date), planChoices, upcomingEvents(b, weekStart(date), 2, b.postalCode), upcomingHolidays(weekStart(date), 2, b.postalCode)).find((d) => d.key === key)!, [b, key, planChoices]);
+  const day = useMemo(() => buildWeek(b, weekStart(date), planChoices, upcomingEvents(b, weekStart(date), 2, b.postalCode), upcomingHolidays(weekStart(date), 2, b.postalCode), usefulDates(weekStart(date), 2, b.postalCode)).find((d) => d.key === key)!, [b, key, planChoices]);
   const today = dayKey(new Date());
   const isToday = key === today;
   const past = key < today;
@@ -103,6 +103,18 @@ export function PlanDay({ day: key }: { day: string }) {
     </View>
   );
 
+  // Vacances, pont, changement d'heure... : une petite carte pour s'en souvenir.
+  const datesInfo = day.dates.length > 0 && (
+    <Card style={{ gap: 8 }}>
+      {day.dates.map((e) => (
+        <View key={e.id} style={{ gap: 2 }}>
+          <Body style={{ fontWeight: '700' }}>{e.name}</Body>
+          <Body soft size={15}>{e.description}</Body>
+        </View>
+      ))}
+    </Card>
+  );
+
   const dayName = isToday ? "aujourd'hui" : DAY_NAMES[weekday(date)].toLowerCase();
   const reel = ready?.mediaType === 'video';
   const what = reel ? 'votre Reel' : 'votre post';
@@ -136,6 +148,7 @@ export function PlanDay({ day: key }: { day: string }) {
     return (
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}>
         {header}
+        {datesInfo}
         <Card style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Badge text={reel ? 'Reel' : 'Post'} tone="green" />
@@ -177,6 +190,7 @@ export function PlanDay({ day: key }: { day: string }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}>
       {header}
+      {datesInfo}
 
       {done.length > 0 && (
         <>

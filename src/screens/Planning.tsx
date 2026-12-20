@@ -4,7 +4,7 @@ import { Badge, Body, Card, Chevron, ClosedDaysPicker, Label, PostThumb, Title }
 import { BackIcon, ChevronIcon } from '../components/icons';
 import { colors, fonts, glassSurface, radius } from '../lib/theme';
 import { useApp } from '../lib/store';
-import { upcomingEvents, upcomingHolidays } from '../lib/events';
+import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
 import { buildWeek, dayKey, DAY_NAMES, postsOfDay, WEEK_GOAL, weekCount, weekday, weekLabel, weekStart, type PlanDay } from '../lib/planning';
 
 export const KIND_BADGE = {
@@ -22,7 +22,7 @@ export function Planning() {
   const [offset, setOffset] = useState(0);
   const today = dayKey(new Date());
   const start = useMemo(() => weekStart(new Date(), offset), [offset]);
-  const days = useMemo(() => buildWeek(b, start, planChoices, upcomingEvents(b, start, 2, b.postalCode), upcomingHolidays(start, 2, b.postalCode)), [b, start, planChoices]);
+  const days = useMemo(() => buildWeek(b, start, planChoices, upcomingEvents(b, start, 2, b.postalCode), upcomingHolidays(start, 2, b.postalCode), usefulDates(start, 2, b.postalCode)), [b, start, planChoices]);
   const count = weekCount(posts, days);
   const closed = b.closedDays ?? [];
 
@@ -116,6 +116,7 @@ function DayRow({ day, isToday, past, posts, onPress }: { day: PlanDay; isToday:
           {done && <Badge text="Publié" tone="green" />}
           {!gone && day.occasion && (!shown || dayKey(day.occasion.date) === dayKey(day.date)) && <Badge text={day.occasion.name} tone="orange" />}
           {day.holiday && <Badge text="Férié" tone="green" />}
+          {!gone && day.dates.map((e) => <Badge key={e.id} text={e.name} tone="sand" />)}
         </View>
         <Body soft size={15} style={{ lineHeight: 20 }}>{line}</Body>
       </View>

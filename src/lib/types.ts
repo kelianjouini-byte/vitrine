@@ -45,6 +45,19 @@ export interface Business {
   closedDays?: number[];
   /** Réponses aux jours fériés (« ferie-11-novembre-2026 ») : ouvert ou fermé, et horaires si le commerçant les a écrits. */
   holidays?: Record<string, HolidayAnswer>;
+  /** « Mes dates à moi » : anniversaire de la boutique, braderie, fête du village, congés... (gardées sur le téléphone). */
+  myDates?: MyDate[];
+}
+
+/** Une date ajoutée par le commerçant. Tous les ans (même jour), ou une seule fois (`year`). */
+export interface MyDate {
+  id: string;
+  name: string;
+  /** 1 à 12. */
+  month: number;
+  day: number;
+  /** Absent : tous les ans. */
+  year?: number;
 }
 
 export interface HolidayAnswer {

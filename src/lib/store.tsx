@@ -225,10 +225,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCurrentShop(ref.id);
     await save('shop', ref);
     const local = changed ? await load<Business | null>(k('business'), null) : null;
-    // Les réglages gardés seulement sur le téléphone (jours de fermeture, jours fériés) restent ; le reste vient du serveur.
+    // Les réglages gardés seulement sur le téléphone (jours de fermeture, jours fériés, mes dates) restent ; le reste vient du serveur.
     setBusiness((cur) => {
       const base = changed ? local : cur;
-      const next: Business = { ...(base ?? {}), ...shop, closedDays: base?.closedDays, holidays: base?.holidays };
+      const next: Business = { ...(base ?? {}), ...shop, closedDays: base?.closedDays, holidays: base?.holidays, myDates: base?.myDates };
       save(k('business'), next);
       return next;
     });

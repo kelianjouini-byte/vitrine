@@ -5,7 +5,7 @@ import { CheckIcon, ClockIcon } from './icons';
 import { colors, fonts } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { DAY_NAMES, dayKey, dayLabel, parseDayKey, weekday } from '../lib/planning';
-import { upcomingEvents, upcomingHolidays } from '../lib/events';
+import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -39,7 +39,7 @@ export function SchedulePicker({ hour, busy, disabled, onSchedule }: {
     }
     return m;
   }, [posts]);
-  // Fêtes du métier et jours fériés de chaque jour : « Noël · Jour férié ».
+  // Fêtes du métier, jours fériés, vacances, ponts... de chaque jour : « Noël · Jour férié ».
   const occasions = useMemo(() => {
     const m = new Map<string, string[]>();
     if (!business) return m;
@@ -50,6 +50,8 @@ export function SchedulePicker({ hour, busy, disabled, onSchedule }: {
       const k = dayKey(h.date);
       add(k, m.has(k) ? 'Jour férié' : h.name);
     }
+    // Une date utile s'affiche le jour où elle commence ; des vacances déjà commencées, sur le premier jour.
+    for (const e of usefulDates(from, 1, business.postalCode)) add(e.date < from ? dayKey(from) : dayKey(e.date), e.name);
     return m;
   }, [business, nextDays]);
 
