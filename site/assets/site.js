@@ -121,21 +121,40 @@
     };
     counting = requestAnimationFrame(tick);
   };
-  const burst = () => {
-    const origin = ph(20, 9 + 68 + 150 + 12);
-    for (let i = 0; i < 10; i++) {
+  // Les cœurs partent du vrai cœur du post (sous la photo) et montent sur tout le téléphone, en ondulant.
+  const HEART = ph(9 + 12 + 9, 9 + 64 + FRAME_H + 7 + 9);   // centre de l'icône cœur, en coordonnées de la scène
+  const COLORS = ['#E8554E', '#F2B66D', '#F07A8A', '#E8554E', '#FF9A76'];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const burst = (first) => {
+    if (first) {   // le « double tap » d'Instagram : un grand cœur blanc sur la photo
+      const big = document.createElementNS(NS, 'svg');
+      big.setAttribute('viewBox', '0 0 24 24'); big.classList.add('bigheart');
+      big.innerHTML = '<use href="#i-heart-f"/>';
+      const c = ph(9 + 97, 9 + 64 + FRAME_H / 2);
+      big.style.left = (c[0] - 45) + 'px'; big.style.top = (c[1] - 45) + 'px';
+      hearts.appendChild(big); setTimeout(() => big.remove(), 1300);
+    }
+    for (let i = 0; i < 20; i++) {
       const h = document.createElementNS(NS, 'svg');
       h.setAttribute('viewBox', '0 0 24 24'); h.classList.add('fheart');
       h.innerHTML = '<use href="#i-heart-f"/>';
-      h.style.left = (origin[0] + (Math.random() * 30 - 15)) + 'px';
-      h.style.top = (origin[1] + (Math.random() * 16)) + 'px';
-      h.style.setProperty('--dx1', (Math.random() * 30 - 15) + 'px');
-      h.style.setProperty('--dx2', (Math.random() * 140 - 50) + 'px');
-      h.style.setProperty('--rot', (Math.random() * 40 - 20) + 'deg');
-      h.style.animationDelay = (i * 0.15) + 's';
-      if (i % 3 === 1) h.style.color = '#D96B61';
+      const size = rnd(16, 32), end = rnd(-10, 270);   // jusqu'où il va : sur toute la largeur du post
+      h.style.width = h.style.height = size + 'px';
+      h.style.left = (HEART[0] - size / 2) + 'px';
+      h.style.top = (HEART[1] - size / 2) + 'px';
+      h.style.color = COLORS[i % COLORS.length];
+      h.style.setProperty('--h', rnd(300, 470) + 'px');
+      h.style.setProperty('--a', end * .1 + rnd(-14, 14) + 'px');   // il ondule en montant
+      h.style.setProperty('--b', end * .4 + rnd(-32, 32) + 'px');
+      h.style.setProperty('--c', end * .72 + rnd(-32, 32) + 'px');
+      h.style.setProperty('--d', end + 'px');
+      h.style.setProperty('--r1', rnd(-25, 25) + 'deg');
+      h.style.setProperty('--r2', rnd(-25, 25) + 'deg');
+      const dur = rnd(2.2, 3.2);
+      h.style.animationDuration = dur + 's';
+      h.style.animationDelay = (i * 0.11) + 's';
       hearts.appendChild(h);
-      setTimeout(() => h.remove(), 4400 + i * 150);
+      setTimeout(() => h.remove(), (dur + i * 0.11) * 1000 + 100);
     }
   };
   const reset = () => {
@@ -182,7 +201,7 @@
     stage.classList.remove('await-pub'); pubBtn.tabIndex = -1;
     add('press');
     at(300, () => { stage.classList.remove('press'); add('done'); });
-    at(900, () => { add('social'); count(D.likes, D.views, 2600); burst(); });
+    at(900, () => { add('social'); count(D.likes, D.views, 2600); burst(true); });
     at(2200, () => { add('social2'); burst(); });
     at(3600, () => { add('ended'); busy = false; });
     at(8500, () => { if (stage.classList.contains('ended') && !busy) { cur = (cur + 1) % SHOPS.length; applyShop(cur); reset(); } });
