@@ -102,3 +102,34 @@ test('seul le compte de Kelian ouvre le tableau de bord', () => {
   assert.equal(isAdmin('x', 'a, x'), true);
   assert.equal(isAdmin(DEFAULT_ADMIN_IDS[0], 'a'), false);
 });
+
+test('coût de l\'IA par client : par boutique, recherche d\'inscription comptée pour la boutique principale, ce qu\'il reste', () => {
+  const base = sample();
+  const d = buildDashboard({
+    now, monthStart: parisMonthStart(now), plans, emails: {},
+    businesses: [shop('equipe', daysAgo(30)), { ...shop('equipe-2', daysAgo(20)), owner_id: null, main_business_id: 'equipe' }, shop('essai', daysAgo(2))],
+    subscriptions: [{ business_id: 'equipe', plan: 'team', status: 'active', stripe_subscription_id: 's2' }],
+    teamMembers: [], socialAccounts: [], posts: [], aiTexts: [],
+    usdToEur: 0.9, aiPaid: true,
+    aiUsage: [
+      { business_id: 'equipe', user_id: 'u-equipe', cost_usd: '1.00', billed: true },
+      { business_id: 'equipe-2', user_id: 'u-equipe', cost_usd: 0.5, billed: false },
+      { business_id: null, user_id: 'u-equipe', cost_usd: 0.1, billed: true },
+      { business_id: null, user_id: 'inconnu', cost_usd: 9, billed: true },
+      { business_id: 'essai', user_id: 'u-essai', cost_usd: 0.2, billed: true },
+    ],
+  });
+  const eq = d.companies.find((c) => c.id === 'equipe')!;
+  assert.ok(Math.abs(eq.aiCostEur - 1.6 * 0.9) < 1e-9);
+  assert.ok(Math.abs(eq.aiBilledEur - 1.1 * 0.9) < 1e-9);
+  assert.equal(eq.aiCalls, 3);
+  assert.ok(Math.abs(eq.shops[1].aiCostEur - 0.45) < 1e-9);
+  assert.ok(Math.abs(eq.marginEur! - (69 + 19 - 1.44)) < 1e-9);
+  assert.equal(d.companies.find((c) => c.id === 'essai')!.marginEur, null);
+  assert.ok(Math.abs(d.kpis.aiCostEur - 1.8 * 0.9) < 1e-9);
+  assert.ok(Math.abs(d.kpis.aiCostPerPayingEur! - 1.44) < 1e-9);
+  assert.equal(d.kpis.aiPaid, true);
+  // Sans données de coût : tout à 0, rien ne casse.
+  assert.equal(base.kpis.aiCostEur, 0);
+  assert.equal(base.kpis.aiCostPerPayingEur, 0);
+});

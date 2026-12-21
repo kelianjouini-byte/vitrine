@@ -10,6 +10,7 @@ import { generate, PROMPT_VERSION, containsInventedCommercialInfo, writeOverlay 
 import { readImagePaths } from '../_shared/photos.ts';
 import { findAdWords, toTone } from '../_shared/prompts.ts';
 import { aiTextsFor } from '../_shared/aiQuotaServer.ts';
+import { saveAiUsage, type AiCall } from '../_shared/aiUsage.ts';
 import { aiTexts as textsAfter, isOverLimit, limitMessage } from '../_shared/aiQuota.ts';
 
 /** Nombre de photos envoyées à l'IA (les suivantes sont publiées mais pas analysées). */
@@ -48,13 +49,16 @@ Deno.serve(handler(async (req) => {
       body.format === 'video' ? 'L\'image est tirée d\'une vidéo courte.' : '',
     ].filter(Boolean).join('\n');
     const inputData = { mode: 'overlay', image_path: imagePath, merchant_note: merchantNote };
+    const meter: AiCall[] = [];
     try {
-      const out = await writeOverlay({ imageUrl: signed.signedUrl, context, merchantNote });
+      const out = await writeOverlay({ imageUrl: signed.signedUrl, context, merchantNote }, meter);
       await db.from('ai_generations').insert({ business_id: business.id, prompt_version: 'overlay-v1', input_data: inputData, output_data: out });
       return json(out);
     } catch (e) {
       await db.from('ai_generations').insert({ business_id: business.id, prompt_version: 'overlay-v1', input_data: inputData, error: e instanceof Error ? e.message : 'erreur' });
       throw e;
+    } finally {
+      await saveAiUsage(db, { businessId: business.id, userId, feature: 'overlay' }, meter);
     }
   }
 
@@ -109,8 +113,10 @@ Deno.serve(handler(async (req) => {
   ].filter(Boolean).join('\n');
 
   const inputData = { image_path: imagePath, image_paths: imagePaths, occasion: body.occasion ?? null, merchant_note: merchantNote, idea, tone };
+  // Coût de l'IA (tableau de bord) : tous les appels, y compris le second essai et les réponses écartées.
+  const meter: AiCall[] = [];
   try {
-    let { out, usage } = await generate({ imageUrls, context, avoid, tone });
+    let { out, usage } = await generate({ imageUrls, context, avoid, tone }, meter);
     // Contrôle du contenu : une seconde tentative si l'IA a inventé un prix / une promo, ou utilisé des mots « pub ».
     const textOf = (o: typeof out) => o.instagram_caption + '\n' + o.facebook_caption;
     const invented = containsInventedCommercialInfo(textOf(out), merchantNote);
@@ -121,7 +127,7 @@ Deno.serve(handler(async (req) => {
         adWords.length ? `ta proposition précédente utilisait des mots interdits (${adWords.join(', ')}). Réécris sans eux, avec des mots précis et concrets.` : '',
       ].filter(Boolean).join(' Et ');
       // Seulement des mots « pub » : si le second essai échoue, on garde le premier texte (le commerçant peut le modifier).
-      const second = await generate({ imageUrls, context: context + `\nATTENTION : ${fix}`, avoid, tone }).catch((e) => { if (invented) throw e; return null; });
+      const second = await generate({ imageUrls, context: context + `\nATTENTION : ${fix}`, avoid, tone }, meter).catch((e) => { if (invented) throw e; return null; });
       if (second) {
         const secondInvented = containsInventedCommercialInfo(textOf(second.out), merchantNote);
         if (invented && secondInvented) throw new HttpError(502, 'ai_failed', "L'IA n'a pas proposé un texte satisfaisant. Réessayez.");
@@ -146,5 +152,7 @@ Deno.serve(handler(async (req) => {
     await db.from('ai_generations').insert({ business_id: business.id, post_id: postId, prompt_version: PROMPT_VERSION, input_data: inputData, error: e instanceof Error ? e.message : 'erreur' });
     await db.from('posts').update({ status: 'draft' }).eq('id', postId);
     throw e;
+  } finally {
+    await saveAiUsage(db, { businessId: business.id, userId, feature: 'post' }, meter);
   }
 }));

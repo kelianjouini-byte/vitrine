@@ -39,6 +39,8 @@
   .k-kpi .k-val{font-family:var(--serif);font-size:40px;font-weight:600;color:var(--g-deep);line-height:1.1;margin-top:6px;font-variant-numeric:tabular-nums}
   .k-kpi .k-val small{font-size:20px;color:var(--ink-2)}
   .k-kpi .k-more{color:var(--ink-2);font-size:14px;margin-top:6px}
+  .k-ai{margin:4px 0 0;color:var(--ink-2);font-size:15px}
+  .k-ai-val{font-family:var(--serif);font-size:32px;font-weight:600;color:var(--g-deep);margin-right:8px;font-variant-numeric:tabular-nums}
   .k-bar{height:8px;border-radius:8px;background:var(--g-light);margin-top:10px;overflow:hidden}
   .k-bar i{display:block;height:100%;border-radius:8px;background:var(--orange)}
 
@@ -156,6 +158,12 @@
     </div>
 
     <div class="k-block glass">
+      <h2>Ce que l'IA me coûte ce mois-ci</h2>
+      <p class="k-ai"><b class="k-ai-val" id="kAi">0 €</b> <span id="kAiMore"></span></p>
+      <p class="k-foot" id="kAiNote"></p>
+    </div>
+
+    <div class="k-block glass">
       <h2>À surveiller</h2>
       <div id="alerts"></div>
     </div>
@@ -179,12 +187,13 @@
           <th class="k-num k-hide-s">Posts du mois</th>
           <th class="k-num k-hide-m">Employés</th>
           <th class="k-num k-hide-m">Boutiques</th>
+          <th class="k-num k-hide-s">IA ce mois</th>
           <th class="k-num">Par mois</th>
         </tr></thead>
         <tbody id="rows"></tbody>
       </table>
       <p class="k-empty" id="noRows" hidden>Aucune boutique ici pour l'instant.</p>
-      <p class="k-foot">Touchez une ligne pour voir le détail : e-mail, boutiques, équipe, textes écrits par l'IA ce mois-ci. Les comptes offerts (famille, test) ne comptent pas dans les chiffres du haut.</p>
+      <p class="k-foot">Touchez une ligne pour voir le détail : e-mail, boutiques, équipe, textes écrits par l'IA et ce qu'elle a coûté ce mois-ci. Les comptes offerts (famille, test) ne comptent pas dans les chiffres du haut.</p>
     </div>
   </section>
 </main>
@@ -202,6 +211,12 @@
   function show(id) { ['login', 'loading', 'denied', 'oops', 'dash'].forEach(function (k) { $(k).hidden = k !== id; }); $('who').hidden = id !== 'dash'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function euros(c) { return (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }) + ' €'; }
+  // Petites sommes de l'IA (souvent quelques centimes) : 2 chiffres après la virgule, « < 0,01 € » en dessous.
+  function aiEuros(v) {
+    if (!v) return '0 €';
+    if (v < 0.01) return '< 0,01 €';
+    return v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  }
   function date(iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'; }
   function trade(t) { t = String(t || '').replace(/[-_]/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); }
   function plural(n, a, b) { return n + ' ' + (n > 1 ? b : a); }
@@ -282,6 +297,15 @@
     $('kFounderBar').style.width = k.founderPlaces ? Math.round(100 * (k.founderPlaces - k.founderLeft) / k.founderPlaces) + '%' : '0';
     $('kFounderMore').textContent = k.founderOpen ? plural(k.founderPlaces - k.founderLeft, 'place prise', 'places prises') : 'offre fermée';
 
+    var aiCost = k.aiCostEur || 0;
+    $('kAi').textContent = aiEuros(aiCost);
+    $('kAiMore').textContent = (k.aiCalls ? plural(k.aiCalls, 'travail de l\'IA', 'travaux de l\'IA') : 'aucun travail de l\'IA pour l\'instant')
+      + (k.aiCostPerPayingEur != null ? ' · en moyenne ' + aiEuros(k.aiCostPerPayingEur) + ' par client payant' : '')
+      + (k.mrrCents ? ' · soit ' + (Math.round(1000 * aiCost / (k.mrrCents / 100)) / 10).toLocaleString('fr-FR') + ' % de ce qui rentre' : '');
+    $('kAiNote').textContent = k.aiPaid
+      ? 'IA payante activée : ' + aiEuros(k.aiBilledEur || 0) + ' réellement facturés par Google ce mois-ci (prix Google, environ, au taux du dollar). Comptes offerts compris.'
+      : 'Vous êtes encore sur l\'IA gratuite : vous ne payez rien. Ce chiffre est ce que ça coûterait avec l\'IA payante (prix Google, environ). Comptes offerts compris.';
+
     $('alerts').innerHTML = data.alerts.length ? data.alerts.map(function (a) {
       return '<div class="k-alert">' + tag(ALERT[a.kind]) + '<div><b>' + esc(a.name) + '</b> · <span class="k-txt">' + esc(a.text) + '</span></div></div>';
     }).join('') : '<p class="k-empty">Rien à signaler. Tout va bien.</p>';
@@ -311,8 +335,9 @@
         + '<td class="k-num k-hide-s">' + c.postsThisMonth + '</td>'
         + '<td class="k-num k-hide-m">' + c.employees + '</td>'
         + '<td class="k-num k-hide-m">' + c.shopCount + '</td>'
+        + '<td class="k-num k-hide-s">' + aiEuros(c.aiCostEur || 0) + '</td>'
         + '<td class="k-num">' + (c.monthlyCents ? euros(c.monthlyCents) : '—') + '</td></tr>';
-      if (open[c.id]) html += '<tr class="k-detail"><td colspan="8">' + detail(c) + '</td></tr>';
+      if (open[c.id]) html += '<tr class="k-detail"><td colspan="9">' + detail(c) + '</td></tr>';
       return html;
     }).join('');
   }
@@ -324,12 +349,15 @@
         + '<span class="k-net"><span class="' + (s.instagram ? 'k-on' : '') + '">IG</span><span class="' + (s.facebook ? 'k-on' : '') + '">FB</span></span>'
         + '<span>' + plural(s.postsThisMonth, 'post', 'posts') + ' ce mois</span>'
         + '<span>Textes IA : <b>' + s.aiTexts + (s.aiCap ? ' / ' + s.aiCap : '') + '</b>' + (s.aiCap ? '<span class="k-meter' + (pct >= 80 ? ' k-hi' : '') + '"><i style="width:' + pct + '%"></i></span>' : ' (sans limite)') + '</span>'
+        + (c.shops.length > 1 ? '<span>IA : <b>' + aiEuros(s.aiCostEur || 0) + '</b></span>' : '')
         + '<span class="s">Dernier post : ' + date(s.lastPostAt) + '</span></div>';
     }).join('');
     return '<div class="k-shops">' + shops + '</div><div class="k-facts">'
       + '<span>Patron : <b>' + esc(c.ownerFirstName) + '</b></span>'
       + '<span>E-mail : <b>' + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : 'pas encore donné') + '</b></span>'
       + '<span>Téléphone : <b>' + (c.phone ? '<a href="tel:' + esc(c.phone.replace(/\s/g, '')) + '">' + esc(c.phone) + '</a>' : 'pas donné') + '</b></span>'
+      + '<span>Coût de l\'IA ce mois : <b>' + aiEuros(c.aiCostEur || 0) + '</b>' + (c.aiCalls ? ' (' + plural(c.aiCalls, 'travail', 'travaux') + ')' : '') + '</span>'
+      + (c.marginEur != null ? '<span>Il me reste, après l\'IA : <b>' + aiEuros(c.marginEur) + '</b> par mois</span>' : '')
       + '<span>Inscrite le <b>' + date(c.createdAt) + '</b></span>'
       + '<span>Taille déclarée : <b>' + esc(TEAM[c.declaredTeam] || 'non dite') + '</b></span>'
       + '<span>Comptes ajoutés dans l\'appli : <b>' + plural(c.employees, 'employé', 'employés') + (c.teamAccounts - c.employees ? ', ' + plural(c.teamAccounts - c.employees, 'patron', 'patrons') : '') + '</b></span>'

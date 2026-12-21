@@ -7,6 +7,7 @@ export { containsInventedCommercialInfo } from './guard.ts';
 import { normalizePost, type AiOutput } from './post.ts';
 import { buildPostSystemPrompt } from './prompts.ts';
 import { OVERLAY_SYSTEM_PROMPT, parseOverlay, type OverlayOutput } from './overlay.ts';
+import { usageFromGemini, usageFromOpenAI, type AiCall } from './aiCost.ts';
 export type { AiOutput } from './post.ts';
 
 export const PROMPT_VERSION = 'v2-2026-11';
@@ -77,6 +78,13 @@ const MODEL_TIMEOUT_MS = 20_000;
 type Attempt = { ok: true; content: string; usage?: Usage } | { ok: false; status: number | 'timeout' };
 
 /**
+ * Compteur de coût : chaque IA qui a répondu y ajoute ses tokens (même une réponse écartée, car elle est facturée).
+ * La fonction appelante l'enregistre ensuite avec saveAiUsage (table ai_usage). Un appel annulé avant sa réponse
+ * (l'autre IA a répondu plus vite) n'a pas de compte de tokens : il n'est pas compté.
+ */
+export type AiMeter = AiCall[];
+
+/**
  * Appel « chat » rapide et fiable :
  * - on interroge la première IA branchée (Groq si sa clé existe, sinon Gemini) ;
  * - s'il échoue (saturé, réponse illisible...) ou n'a pas répondu après 7 s, on interroge aussi la suivante, et ainsi de suite ;
@@ -85,7 +93,7 @@ type Attempt = { ok: true; content: string; usage?: Usage } | { ok: false; statu
  */
 async function chatCompletion(
   messages: Message[],
-  opts: { responseFormat: unknown; maxTokens: number; temperature?: number; valid?: (content: string) => boolean },
+  opts: { responseFormat: unknown; maxTokens: number; temperature?: number; valid?: (content: string) => boolean; meter?: AiMeter },
 ): Promise<{ content: string; usage?: Usage }> {
   const { routes } = aiConfig();
   const controllers = routes.map(() => new AbortController());
@@ -120,6 +128,8 @@ async function chatCompletion(
         return { ok: false, status: res.status };
       }
       const data = await res.json();
+      const counted = usageFromOpenAI(data.usage);
+      if (counted && opts.meter) opts.meter.push({ provider: label === 'groq' ? 'groq' : gemini ? 'gemini' : 'openai', model: String(data.model || m), ...counted });
       // Certains modèles écrivent leur réflexion entre <think> et </think> avant la réponse : on la retire.
       const content = String(data.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
       if (!content || (opts.valid && !opts.valid(content))) {
@@ -181,7 +191,7 @@ function parseJson<T>(content: string): T {
   }
 }
 
-export async function generate(input: { imageUrls: string[]; context: string; avoid: string[]; tone: string }): Promise<{ out: AiOutput; usage?: Usage }> {
+export async function generate(input: { imageUrls: string[]; context: string; avoid: string[]; tone: string }, meter?: AiMeter): Promise<{ out: AiOutput; usage?: Usage }> {
   const { jsonMode, routes } = aiConfig();
   const isOpenAI = routes[0].baseUrl.includes('api.openai.com');
   const responseFormat = jsonMode === 'object' ? { type: 'json_object' } : { type: 'json_schema', json_schema: SCHEMA };
@@ -197,7 +207,7 @@ export async function generate(input: { imageUrls: string[]; context: string; av
         ...dataUris.map((url) => ({ type: 'image_url', image_url: isOpenAI ? { url, detail: 'low' } : { url } })),
       ],
     },
-  ], { responseFormat, maxTokens: 900, valid: (c) => normalizePost(c) !== null });
+  ], { responseFormat, maxTokens: 900, valid: (c) => normalizePost(c) !== null, meter });
   // Une réponse inutilisable a déjà été écartée : on passe alors au modèle de secours.
   const out = normalizePost(content);
   if (!out) throw new HttpError(502, 'ai_failed', "L'IA n'a pas pu écrire votre texte. Réessayez.");
@@ -208,7 +218,7 @@ export async function generate(input: { imageUrls: string[]; context: string; av
  * Petit texte posé sur la photo ou la vidéo (Reel, story) + 4 emojis assortis.
  * Une réponse avec un prix inventé ou un mot « pub » est écartée (le modèle suivant prend le relais).
  */
-export async function writeOverlay(input: { imageUrl: string; context: string; merchantNote: string }): Promise<OverlayOutput> {
+export async function writeOverlay(input: { imageUrl: string; context: string; merchantNote: string }, meter?: AiMeter): Promise<OverlayOutput> {
   const { routes } = aiConfig();
   const isOpenAI = routes[0].baseUrl.includes('api.openai.com');
   const url = await toDataUri(input.imageUrl);
@@ -221,7 +231,7 @@ export async function writeOverlay(input: { imageUrl: string; context: string; m
         { type: 'image_url', image_url: isOpenAI ? { url, detail: 'low' } : { url } },
       ],
     },
-  ], { responseFormat: { type: 'json_object' }, maxTokens: 300, temperature: 0.9, valid: (c) => parseOverlay(c, input.merchantNote) !== null });
+  ], { responseFormat: { type: 'json_object' }, maxTokens: 300, temperature: 0.9, valid: (c) => parseOverlay(c, input.merchantNote) !== null, meter });
   const out = parseOverlay(content, input.merchantNote);
   if (!out) throw new HttpError(502, 'ai_failed', "L'IA n'a pas pu écrire le petit texte. Écrivez-le vous-même.");
   return out;
@@ -260,7 +270,7 @@ function cleanFound(v: unknown, max: number): string | null {
  * ses produits, ce qui le rend unique et sa clientèle. Sert seulement à PRÉ-REMPLIR l'inscription.
  * Ne marche qu'avec une clé Gemini.
  */
-export async function searchBusiness(input: { name: string; city: string; postalCode: string }): Promise<FoundBusiness> {
+export async function searchBusiness(input: { name: string; city: string; postalCode: string }, meter?: AiMeter): Promise<FoundBusiness> {
   const { geminiKey: apiKey } = aiConfig();
   if (!apiKey) return EMPTY_FOUND;
   const prompt = `Recherche sur internet le commerce « ${input.name} » situé à ${input.city} (${input.postalCode}), en France.
@@ -291,6 +301,8 @@ Si tu ne trouves pas ce commerce précis avec certitude, réponds {"trade": "", 
       return EMPTY_FOUND;
     }
     const data = await res.json();
+    const counted = usageFromGemini(data.usageMetadata);
+    if (counted && meter) meter.push({ provider: 'gemini', model: String(data.modelVersion || model), ...counted, searches: 1 });
     const parts: { text?: string }[] = data.candidates?.[0]?.content?.parts ?? [];
     const text = parts.map((p) => p.text ?? '').join(' ');
     const match = text.match(/\{[\s\S]*\}/);
@@ -314,13 +326,13 @@ Si tu ne trouves pas ce commerce précis avec certitude, réponds {"trade": "", 
 }
 
 /** Trois idées de publications adaptées à la boutique. Les idées douteuses (prix, horaires...) sont écartées. */
-export async function suggestIdeas(ctx: IdeasContext): Promise<PostIdea[]> {
+export async function suggestIdeas(ctx: IdeasContext, meter?: AiMeter): Promise<PostIdea[]> {
   const allowed = allowedFacts(ctx);
   const ask = async (extra: string) => {
     const { content } = await chatCompletion([
       { role: 'system', content: IDEAS_SYSTEM_PROMPT },
       { role: 'user', content: buildIdeasPrompt(ctx) + extra },
-    ], { responseFormat: { type: 'json_object' }, maxTokens: 900, temperature: 0.9, valid: (c) => parseIdeas(c, allowed).length > 0 });
+    ], { responseFormat: { type: 'json_object' }, maxTokens: 900, temperature: 0.9, valid: (c) => parseIdeas(c, allowed).length > 0, meter });
     return parseIdeas(content, allowed);
   };
   let ideas = await ask('');
@@ -335,7 +347,7 @@ export async function suggestIdeas(ctx: IdeasContext): Promise<PostIdea[]> {
 }
 
 /** Choisit, dans la liste des occasions, celles qui conviennent à un métier hors catalogue. */
-export async function pickOccasions(trade: string, catalog: { key: string; name: string; description: string }[]): Promise<string[]> {
+export async function pickOccasions(trade: string, catalog: { key: string; name: string; description: string }[], meter?: AiMeter): Promise<string[]> {
   const list = catalog.map((o) => `- ${o.key} : ${o.name} (${o.description})`).join('\n');
   const { content } = await chatCompletion([
     { role: 'system', content: 'Tu aides un petit commerce français à savoir à quelles occasions commerciales il peut publier sur ses réseaux sociaux.' },
@@ -347,18 +359,18 @@ ${list}
 Choisis uniquement les occasions où ce commerce a vraiment quelque chose à montrer ou à proposer.
 Réponds en JSON : {"keys": ["cle1", "cle2", ...]} avec seulement des clés de la liste.`,
     },
-  ], { responseFormat: { type: 'json_object' }, maxTokens: 600, temperature: 0.2, valid: (c) => { try { return Array.isArray(JSON.parse(c.replace(/^```(json)?\s*|\s*```$/g, '')).keys); } catch { return false; } } });
+  ], { responseFormat: { type: 'json_object' }, maxTokens: 600, temperature: 0.2, valid: (c) => { try { return Array.isArray(JSON.parse(c.replace(/^```(json)?\s*|\s*```$/g, '')).keys); } catch { return false; } }, meter });
   const out = parseJson<{ keys?: unknown }>(content);
   const allowed = new Set(catalog.map((o) => o.key));
   return Array.isArray(out.keys) ? [...new Set(out.keys.filter((k): k is string => typeof k === 'string' && allowed.has(k)))] : [];
 }
 
 /** « Mon bilan » : un conseil simple pour le mois suivant. Un conseil douteux (chiffre inventé, prix...) est écarté. */
-export async function writeAdvice(ctx: ReportContext): Promise<string> {
+export async function writeAdvice(ctx: ReportContext, meter?: AiMeter): Promise<string> {
   const { content } = await chatCompletion([
     { role: 'system', content: REPORT_SYSTEM_PROMPT },
     { role: 'user', content: buildReportPrompt(ctx) },
-  ], { responseFormat: { type: 'json_object' }, maxTokens: 400, temperature: 0.7, valid: (c) => parseAdvice(c, ctx) !== null });
+  ], { responseFormat: { type: 'json_object' }, maxTokens: 400, temperature: 0.7, valid: (c) => parseAdvice(c, ctx) !== null, meter });
   const advice = parseAdvice(content, ctx);
   if (!advice) throw new HttpError(502, 'ai_failed', "L'IA n'a pas pu écrire votre conseil. Réessayez.");
   return advice;

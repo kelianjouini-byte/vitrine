@@ -35,6 +35,9 @@ npx expo start --web        # ou l'ouvrir dans le navigateur
 | `META_GRAPH_VERSION` | secrets Supabase | Version Graph API (défaut `v23.0`) |
 | `TOKEN_ENCRYPTION_KEY` | secrets Supabase | Chiffrement des jetons Meta (`openssl rand -base64 32`) |
 | `PUBLIC_SITE_URL` | secrets Supabase | Site public (pages légales, suivi de suppression) |
+| `AI_PAID` | secrets Supabase (facultatif) | `1` quand la facturation de l'IA est activée chez Google : le tableau de bord affiche alors le coût réellement payé |
+| `AI_PRICES` | secrets Supabase (facultatif) | Prix de l'IA en dollars pour 1 million de tokens (entrée, sortie), en JSON : `{"gemini-3.8-flash": [1.5, 7.5]}`. Prix par défaut dans `supabase/functions/_shared/aiCost.ts` |
+| `USD_EUR` | secrets Supabase (facultatif) | 1 dollar = X euros pour afficher le coût de l'IA en euros (défaut `0.93`) |
 | `ADMIN_USER_IDS` | secrets Supabase (facultatif) | Comptes qui ouvrent le tableau de bord privé `/tableau-de-bord/` (par défaut : celui de Kelian) |
 | `PUBLIC_APP_URL` | secrets Supabase | Facultatif : adresse de la version web, seule adresse https autorisée au retour de la connexion Meta (par défaut `https://vitrineappli.fr/` ; l'ancienne adresse `https://kelianjouini-byte.github.io/vitrine/` reste acceptée) |
 | `STRIPE_SECRET_KEY` | secrets Supabase | Paiement des abonnements (clé secrète Stripe, `sk_test_…` ou `sk_live_…`) |
