@@ -11,7 +11,7 @@ import { useApp } from '../lib/store';
 import { isBackendConfigured } from '../lib/config';
 import {
   accountState, AccountNotProtectedError, billingPortalUrl, billingStatus, checkoutUrl, checkReferralCode,
-  FriendlyError, NotConfiguredError, protectAccount, switchPlan, type AccountState,
+  FriendlyError, NotConfiguredError, protectAccount, signOut, switchPlan, type AccountState,
 } from '../lib/api';
 import { AiTextsMeter } from '../components/AiTexts';
 import {
@@ -45,7 +45,7 @@ async function openStripe(url: string, onBack: () => void) {
  * blocked : l'essai est terminé sans abonnement. Cet écran est alors le seul de l'appli (avec « Supprimer mon compte »).
  */
 export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocked?: boolean }) {
-  const { back, refreshBilling, business } = useApp();
+  const { back, refreshBilling, business, resetAll } = useApp();
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [account, setAccount] = useState<AccountState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -237,7 +237,8 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
             </Card>
           )}
 
-          <AiTextsMeter texts={status?.aiTexts} />
+          {/* Essai terminé : l'appli est en pause, le compteur de textes n'apporte rien ici. */}
+          {!blocked && <AiTextsMeter texts={status?.aiTexts} />}
 
           <Label>Choisissez votre offre</Label>
           {shown.map((o) => (
@@ -310,6 +311,7 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
       )}
 
       <Body soft size={15} center>TVA non applicable, art. 293 B du CGI.</Body>
+      {blocked && <Button title="Se déconnecter de ce téléphone" kind="ghost" onPress={async () => { await signOut(); await resetAll(); }} />}
       {blocked && <DeleteAccount />}
       <Button title="Conditions d'utilisation" kind="ghost" onPress={() => Linking.openURL(`${SITE}/conditions/`)} />
     </ScrollView>
@@ -349,16 +351,17 @@ function OfferCard({ offer, selected, saving, founder, normalCents, normalTexts 
             : offer.commitmentMonths ? `Engagement ${offer.commitmentMonths === 12 ? "d'un an" : `de ${offer.commitmentMonths} mois`}, payé chaque mois.` : 'Sans engagement. Vous arrêtez quand vous voulez.'}
         </Body>
         {offer.id === 'team' && <Body soft size={15}>{`Pour une grande boutique avec beaucoup d'employés : supérette, grande surface, franchise. La différence : ${offer.aiTexts} textes par mois au lieu de ${normalTexts}, pour que toute l'équipe puisse publier.`}</Body>}
-        <Body size={15} style={{ fontWeight: '600' }}>{aiTextsLine(offer.aiTexts)}</Body>
+        <Body size={15} style={{ fontWeight: '600' }}>{aiTextsLine(offer.aiTexts, offer.id === 'team')}</Body>
         {offer.extraShopCents > 0 && offer.id !== 'team' && <Body soft size={15}>Plusieurs boutiques : {euros(offer.extraShopCents)} par mois pour chaque boutique en plus.</Body>}
       </Card>
     </Pressable>
   );
 }
 
-/** « 150 textes écrits par l'IA chaque mois (environ 5 par jour). Vos employés sont compris. » */
-function aiTextsLine(n: number): string {
-  return `${n} textes écrits par l'IA chaque mois (environ ${Math.round(n / 30)} par jour). Vos employés sont compris.`;
+/** « 150 textes écrits par l'IA chaque mois (environ 5 par jour). Jusqu'à 5 employés compris. » */
+function aiTextsLine(n: number, bigTeam = false): string {
+  // Offre normale : jusqu'à 5 employés (règle de Kelian). Vitrine Équipe : toute l'équipe.
+  return `${n} textes écrits par l'IA chaque mois (environ ${Math.round(n / 30)} par jour). ${bigTeam ? 'Toute votre équipe est comprise.' : "Jusqu'à 5 employés compris."}`;
 }
 
 /**

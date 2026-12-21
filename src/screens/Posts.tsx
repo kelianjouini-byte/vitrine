@@ -47,7 +47,9 @@ export function Posts() {
                     : <Badge text={STATUS[p.status].label} tone={STATUS[p.status].tone} />}
               </View>
               <Text numberOfLines={2} style={{ fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text, fontFamily: fonts.body }}>{p.caption.split('\n')[0]}</Text>
-              <Body soft size={15}>{new Date(p.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} · {p.platforms.map((x) => (x === 'instagram' ? 'Instagram' : 'Facebook')).join(' + ')}</Body>
+              <Body soft size={15}>{p.status === 'scheduled' && p.scheduledFor
+                ? `Prévu le ${new Date(p.scheduledFor).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}`
+                : new Date(p.publishedAt ?? p.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} · {p.platforms.map((x) => (x === 'instagram' ? 'Instagram' : 'Facebook')).join(' + ')}</Body>
               {hasStats(totalOf(stats[p.id])) ? <StatsRow s={totalOf(stats[p.id])} /> : null}
               {p.reviewState === 'rejected' && p.reviewNote ? <Body size={15} style={{ color: colors.orangeText }}>« {p.reviewNote} »</Body> : null}
             </View>

@@ -8,6 +8,7 @@ import { handler, json, HttpError } from '../_shared/http.ts';
 import { aiSafetyCap, requireMerchant, rateLimit } from '../_shared/db.ts';
 import { generate, PROMPT_VERSION, containsInventedCommercialInfo, writeOverlay } from '../_shared/openai.ts';
 import { readImagePaths } from '../_shared/photos.ts';
+import { arrondissement, fixLocalTags } from '../_shared/post.ts';
 import { findAdWords, toTone } from '../_shared/prompts.ts';
 import { aiTextsFor } from '../_shared/aiQuotaServer.ts';
 import { saveAiUsage, type AiCall } from '../_shared/aiUsage.ts';
@@ -98,8 +99,10 @@ Deno.serve(handler(async (req) => {
   const { data: recent } = await db.from('posts').select('instagram_caption').eq('business_id', business.id).not('instagram_caption', 'is', null).order('created_at', { ascending: false }).limit(5);
   const avoid = (recent ?? []).map((r) => String(r.instagram_caption).slice(0, 140));
 
+  // Paris, Marseille, Lyon : l'arrondissement exact, pour des hashtags de quartier justes.
+  const district = arrondissement(business.postal_code);
   const context = [
-    `Commerce : ${business.business_name} à ${business.city} (${business.postal_code}).`,
+    `Commerce : ${business.business_name} à ${business.city}${district ? ` ${district.n === 1 ? '1er' : `${district.n}e`} arrondissement` : ''} (${business.postal_code}). Le code postal n'est pas un hashtag ; ses 2 premiers chiffres sont le département, jamais un arrondissement.`,
     `Métier exact : ${business.trade || business.business_type}.`,
     tradeHint ? `Ce que ce métier met en valeur : ${tradeHint}` : '',
     business.specialties ? `Produits et spécialités : ${business.specialties}.` : '',
@@ -144,6 +147,7 @@ Deno.serve(handler(async (req) => {
       }
     }
     await db.from('ai_generations').insert({ business_id: business.id, post_id: postId, prompt_version: PROMPT_VERSION, input_data: inputData, output_data: out, tokens_in: usage?.prompt_tokens, tokens_out: usage?.completion_tokens });
+    out.hashtags = fixLocalTags(out.hashtags, business.postal_code);
     await db.from('posts').update({ instagram_caption: out.instagram_caption, facebook_caption: out.facebook_caption, hashtags: out.hashtags, status: 'awaiting_approval' }).eq('id', postId);
     return json({
       postId,

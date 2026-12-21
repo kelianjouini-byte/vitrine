@@ -18,7 +18,7 @@ export const KIND_BADGE = {
 
 /** Onglet Planning : la semaine du lundi au dimanche, avec le conseil de Vitrine pour chaque jour. */
 export function Planning() {
-  const { business, posts, planChoices, go, saveBusiness } = useApp();
+  const { business, posts, planChoices, go, saveBusiness, isPatron, team } = useApp();
   const b = business!;
   // 0 = cette semaine. On peut regarder 4 semaines en arrière et préparer 8 semaines à l'avance (Noël, fête des mères...).
   const [offset, setOffset] = useState(0);
@@ -31,7 +31,7 @@ export function Planning() {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }}>
       <Title size={30}>Ma semaine</Title>
-      <Body soft>Votre semaine, jour par jour. Touchez un jour pour programmer un post.</Body>
+      <Body soft>{isPatron ? 'Votre semaine, jour par jour. Touchez un jour pour programmer un post.' : `La semaine de la boutique, jour par jour. Touchez un jour pour préparer un post pour ${team?.ownerFirstName || 'votre patron'}.`}</Body>
 
       <View style={{ ...glassSurface, borderRadius: radius.lg - 2, flexDirection: 'row', alignItems: 'center', padding: 6 }}>
         <WeekArrow dir="prev" disabled={offset <= -4} onPress={() => setOffset(offset - 1)} />
@@ -55,13 +55,16 @@ export function Planning() {
         <DayRow key={d.key} day={d} isToday={d.key === today} past={d.key < today} posts={postsOfDay(posts, d.key)} onPress={() => go({ name: 'planDay', day: d.key })} />
       ))}
 
-      <Label>Vos jours de fermeture</Label>
-      <Card style={{ gap: 10 }}>
-        <Body soft size={15}>Vitrine n'y conseille rien : ce sont vos jours de repos.</Body>
-        <ClosedDaysPicker value={closed} onChange={(next) => saveBusiness({ ...b, closedDays: next })} />
-      </Card>
+      {/* Réglages de la boutique : le patron les choisit, les employés les voient dans le planning. */}
+      {isPatron && <>
+        <Label>Vos jours de fermeture</Label>
+        <Card style={{ gap: 10 }}>
+          <Body soft size={15}>Vitrine n'y conseille rien : ce sont vos jours de repos.</Body>
+          <ClosedDaysPicker value={closed} onChange={(next) => saveBusiness({ ...b, closedDays: next })} />
+        </Card>
 
-      <MyDates />
+        <MyDates />
+      </>}
       <UpcomingDates />
     </ScrollView>
   );
@@ -84,7 +87,8 @@ function Counter({ value, goal, one, many, feminine }: { value: number; goal: nu
   const done = value >= goal;
   const big = value === 0 ? `${goal} ${goal > 1 ? many : one}` : `${value} sur ${goal}`;
   const e = feminine ? 'es' : 's';
-  const small = value === 0 ? `conseillé${e} cette semaine` : done ? 'Bravo, objectif atteint' : `${many} fait${e} cette semaine`;
+  // Compte les posts publiés ET programmés : « prêts », pas « faits » (un post programmé n'est pas encore parti).
+  const small = value === 0 ? `conseillé${e} cette semaine` : done ? 'Bravo, objectif atteint' : `${many} prêt${e} cette semaine`;
   return (
     <View style={{ ...glassSurface, flex: 1, borderRadius: radius.md, padding: 12, gap: 2 }}>
       <Text style={{ fontFamily: fonts.title, fontSize: 20, fontWeight: '700', color: done ? colors.green : colors.text }}>{big}</Text>
@@ -99,7 +103,8 @@ function DayRow({ day, isToday, past, posts, onPress }: { day: PlanDay; isToday:
   const shown = ready ?? done;
   // Jour déjà passé sans publication : on ne montre plus le conseil (inutile de culpabiliser).
   const gone = past && !shown;
-  const k = KIND_BADGE[day.kind];
+  // « Repos » seulement quand la boutique est fermée ; sinon c'est juste un jour sans publication conseillée.
+  const k = day.kind === 'rest' && !day.closed && !day.holiday ? { text: 'Jour libre', tone: 'grey' as const } : KIND_BADGE[day.kind];
   const text = shown
     ? (shown.kind === 'story' ? (shown.mediaType === 'video' ? 'Story vidéo' : 'Story photo') : shown.caption.split('\n')[0].slice(0, 60))
     : day.kind === 'rest'

@@ -8,6 +8,7 @@ import { accessState, founderOffer, PLAN_IDS } from '../_shared/billing.ts';
 import { type EmailOffer, trialEmail, trialEmailDue } from '../_shared/trialEmails.ts';
 import { payLinkToken } from '../_shared/payLink.ts';
 import { sameText } from '../_shared/crypto.ts';
+import { userEmail } from '../_shared/db.ts';
 
 const SENDER = { name: 'Vitrine', email: 'contact@vitrineappli.fr' };
 
@@ -66,8 +67,8 @@ Deno.serve(handler(async (req) => {
     const { data: sub } = await db.from('subscriptions').select('status, stripe_subscription_id, plan, founder_number').eq('business_id', c.id).maybeSingle();
     const kind = trialEmailDue(c.created_at, accessState(c.created_at, sub, now), now);
     if (!kind) { skipped++; continue; }
-    const { data: user } = await db.from('users').select('email').eq('id', c.owner_id).maybeSingle();
-    if (!user?.email) { skipped++; continue; }
+    const email = await userEmail(db, c.owner_id);
+    if (!email) { skipped++; continue; }
 
     const { data: shops } = await db.from('businesses').select('id').eq('main_business_id', c.id);
     const shopIds = [c.id, ...(shops ?? []).map((s) => s.id)];
@@ -90,10 +91,10 @@ Deno.serve(handler(async (req) => {
     if (dryRun) { due.push(`${kind}:${c.id}`); continue; }
 
     // Réserve l'envoi d'abord : si la ligne existe déjà, l'e-mail est déjà parti.
-    const { error: claim } = await db.from('trial_emails').insert({ business_id: c.id, kind, email: user.email });
+    const { error: claim } = await db.from('trial_emails').insert({ business_id: c.id, kind, email: email });
     if (claim) { skipped++; continue; }
     try {
-      await sendBrevo(apiKey, user.email, c.owner_first_name, mail, `trial-${kind}`);
+      await sendBrevo(apiKey, email, c.owner_first_name, mail, `trial-${kind}`);
       sent++;
     } catch (e) {
       // Échec : on libère la ligne pour réessayer demain.

@@ -7,6 +7,19 @@ export function admin(): SupabaseClient {
   return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 }
 
+/**
+ * E-mail d'un compte. La copie dans public.users reste vide quand le compte a commencé sans e-mail
+ * (connexion anonyme, e-mail ajouté ensuite) : on lit alors le compte de connexion lui-même.
+ */
+export async function userEmail(db: SupabaseClient, userId: string): Promise<string | null> {
+  const { data: row } = await db.from('users').select('email').eq('id', userId).maybeSingle();
+  if (row?.email) return row.email;
+  const { data } = await db.auth.admin.getUserById(userId);
+  const email = data?.user?.email ?? null;
+  if (email) await db.from('users').update({ email }).eq('id', userId);
+  return email;
+}
+
 /** Qui est connecté, dans quelle équipe, avec quels droits. */
 export interface Member {
   role: Role;

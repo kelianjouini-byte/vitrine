@@ -8,7 +8,7 @@ import { useApp } from '../lib/store';
 import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
 import { HolidayCard } from '../components/HolidayCard';
 import { isBackendConfigured } from '../lib/config';
-import { approvePost, FriendlyError, NotConfiguredError, publishPost, publishReel, submitPost } from '../lib/api';
+import { approvePost, FriendlyError, NotConfiguredError, publishPost, publishReel, submitPost, unplanPost } from '../lib/api';
 import { unlockSounds } from '../lib/sfx';
 import { notificationsSupported } from '../lib/notifications';
 import { announceDate, buildWeek, dayKey, dayLabel, DAY_NAMES, holidayAnswer, holidayNote, parseDayKey, postsOfDay, statusAfterPublish, weekday, weekStart, type DayKind } from '../lib/planning';
@@ -17,7 +17,7 @@ import type { Post, PublicationResult } from '../lib/types';
 
 /** Un jour du planning : le conseil de Vitrine, ou le post préparé à l'avance. */
 export function PlanDay({ day: key }: { day: string }) {
-  const { business, posts, prefs, planChoices, setDayChoice, go, back, upsertPost, saveBusiness, canPublish, refreshTeam, connections } = useApp();
+  const { business, posts, prefs, planChoices, setDayChoice, go, back, upsertPost, saveBusiness, canPublish, isPatron, team, refreshTeam, connections } = useApp();
   const b = business!;
   const date = parseDayKey(key);
   const day = useMemo(() => buildWeek(b, weekStart(date), planChoices, upcomingEvents(b, weekStart(date), 2, b.postalCode), upcomingHolidays(weekStart(date), 2, b.postalCode), usefulDates(weekStart(date), 2, b.postalCode)).find((d) => d.key === key)!, [b, key, planChoices]);
@@ -65,7 +65,7 @@ export function PlanDay({ day: key }: { day: string }) {
       const key = p.idempotencyKey ?? Crypto.randomUUID();
       if (p.reviewState === 'approved') {
         // Post d'un employé programmé par le patron : ses photos (ou sa vidéo) sont déjà sur le serveur.
-        publications = (await approvePost(p.id, p.caption)).publications;
+        publications = (await approvePost(p.id, p.caption, p.hashtags)).publications;
       } else if (p.mediaType === 'video') {
         if (!p.videoPath) throw new FriendlyError("La vidéo de ce Reel n'est plus disponible. Préparez-le à nouveau.");
         publications = await publishReel({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, videoPath: p.videoPath, coverPath: p.coverPath ?? null, idempotencyKey: key });
@@ -94,7 +94,11 @@ export function PlanDay({ day: key }: { day: string }) {
     go({ name: 'published', postId: p.id });
   }
 
-  const unplan = (p: Post) => upsertPost({ ...p, status: 'draft', scheduledFor: null });
+  const unplan = (p: Post) => {
+    upsertPost({ ...p, status: 'draft', scheduledFor: null });
+    // Retiré aussi sur le serveur : il ne revient pas sur un autre téléphone.
+    if (canPublish && (p.plannedOnServer || p.reviewState === 'approved')) unplanPost(p.id).catch(() => {});
+  };
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -118,15 +122,17 @@ export function PlanDay({ day: key }: { day: string }) {
   const dayName = isToday ? "aujourd'hui" : DAY_NAMES[weekday(date)].toLowerCase();
   const reel = ready?.mediaType === 'video';
   const what = reel ? 'votre Reel' : 'votre post';
+  // Le bouton du jour venu : un employé envoie au patron, le patron publie.
+  const press = canPublish ? (isToday ? 'Publier maintenant' : 'Publier') : 'Envoyer au patron';
   const honest = (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       <ClockIcon size={20} color={colors.green} />
       <Body size={15} style={{ flex: 1 }}>
         {isToday
-          ? "C'est le jour : il ne reste qu'à appuyer sur « Publier maintenant »."
+          ? `C'est le jour : il ne reste qu'à appuyer sur « ${press} ».`
           : notificationsSupported
-            ? `${when}, Vitrine vous enverra un rappel. Vous n'aurez qu'à appuyer sur « Publier ».`
-            : `Ouvrez Vitrine ${dayName} : ${what} vous attendra sur l'accueil. Vous n'aurez qu'à appuyer sur « Publier ».`}
+            ? `${when}, Vitrine vous enverra un rappel. Vous n'aurez qu'à appuyer sur « ${press} ».`
+            : `Ouvrez Vitrine ${dayName} : ${what} vous attendra sur l'accueil. Vous n'aurez qu'à appuyer sur « ${press} ».`}
       </Body>
     </View>
   );
@@ -158,7 +164,7 @@ export function PlanDay({ day: key }: { day: string }) {
             <PostThumb post={ready} width={96} height={120} />
             <View style={{ flex: 1, gap: 6 }}>
               <Body size={15}>{ready.caption.length > 180 ? `${ready.caption.slice(0, 180)}...` : ready.caption}</Body>
-              <Body size={15} style={{ color: '#2F5FA8' }}>{ready.hashtags.slice(0, 5).join(' ')}</Body>
+              <Body size={15} style={{ color: '#2F5FA8' }}>{ready.hashtags.join(' ')}</Body>
             </View>
           </View>
         </Card>
@@ -167,8 +173,10 @@ export function PlanDay({ day: key }: { day: string }) {
         {notConnected ? (
           <>
             <Notice tone="orange" title="Instagram et Facebook ne sont pas encore connectés"
-              text={isToday ? `Connectez-les, puis revenez ici pour publier. ${reel ? 'Votre Reel' : 'Votre post'} reste programmé en attendant.` : `Connectez-les avant le jour prévu : ${what} reste programmé en attendant.`} />
-            <Button title="Connecter mes réseaux" onPress={() => go({ name: 'settings' })} style={{ minHeight: 64 }} />
+              text={!isPatron ? `${reel ? 'Votre Reel' : 'Votre post'} reste programmé en attendant.` : isToday ? `Connectez-les, puis revenez ici pour publier. ${reel ? 'Votre Reel' : 'Votre post'} reste programmé en attendant.` : `Connectez-les avant le jour prévu : ${what} reste programmé en attendant.`} />
+            {isPatron
+              ? <Button title="Connecter mes réseaux" onPress={() => go({ name: 'connect' })} style={{ minHeight: 64 }} />
+              : <Body soft size={15} center>{`C'est ${team?.ownerFirstName || 'votre patron'} qui connecte Instagram et Facebook.`}</Body>}
           </>
         ) : (
           <Button title={canPublish ? 'Publier maintenant' : 'Envoyer au patron'} onPress={() => publishReady(ready)} loading={publishing} style={{ minHeight: 64 }} />

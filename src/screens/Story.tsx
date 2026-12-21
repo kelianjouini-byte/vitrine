@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { unlockSounds } from '../lib/sfx';
 import { ActivityIndicator, Platform as RNPlatform, ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { BackButton, Body, Button, Notice, PlatformPicker, defaultPlatforms, unconnectedPlatforms, Title } from '../components/ui';
+import { BackButton, Body, Button, Notice, PlatformPicker, PatronNetworksNote, defaultPlatforms, unconnectedPlatforms, Title } from '../components/ui';
 import { CameraIcon, DownloadIcon, ImageIcon, VideoIcon } from '../components/icons';
 import { MusicChooser } from '../components/MusicPicker';
 import { MakingVideo, MusicLine, OverlayEditor, OverlayStage, OverlayStatus, OverlayTools, useOverlayText } from '../components/TextOverlay';
@@ -25,7 +25,7 @@ import type { Platform, Post, PublicationResult } from '../lib/types';
  * `initial` : photo ou vidéo déjà prise avec les boutons de l'accueil.
  */
 export function Story({ initial }: { initial?: Captured }) {
-  const { back, go, replace, upsertPost, connections, business, canPublish, refreshTeam } = useApp();
+  const { back, go, replace, upsertPost, connections, isPatron, team, business, canPublish, refreshTeam } = useApp();
   const [media, setMedia] = useState<StoryMedia | null>(null);
   const [busy, setBusy] = useState(!!initial);
   // Version web : on filme avec notre propre caméra (celle du navigateur filme en basse qualité sur iPhone).
@@ -259,7 +259,9 @@ export function Story({ initial }: { initial?: Captured }) {
       )}
       {media.kind === 'video' && media.seconds ? <Body soft size={15} center>Vidéo de {media.seconds} secondes</Body> : null}
 
-      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={canPublish ? () => go({ name: 'connect' }) : undefined} />
+      {isPatron
+        ? <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={() => go({ name: 'connect' })} />
+        : <PatronNetworksNote connections={connections} patron={team?.ownerFirstName} canPublish={canPublish} />}
 
       {error && <Notice tone="red" title="Nous avons besoin de votre attention" text={error} />}
 

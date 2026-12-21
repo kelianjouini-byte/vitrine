@@ -148,7 +148,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Body size={17} style={{ color: colors.greenDark, fontWeight: '600' }}>{season?.season.greeting ?? 'Bonjour'} {team?.firstName ?? b.ownerFirstName}</Body>
-          <Title size={30}>{b.businessName}</Title>
+          <Title size={compact ? 24 : 30}>{b.businessName}</Title>
           {trialLeft !== null && trialLeft > TRIAL_REPORT_DAYS_BEFORE && (
             <Body soft size={15} style={{ marginTop: 2 }}>{`Essai gratuit : encore ${trialLeft} jours`}</Body>
           )}
@@ -229,8 +229,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
             <MediaCard kind="video" active={opening === 'video'} onPress={shootVideo} delay={120} />
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Button title="Ma galerie" kind="secondary" icon={<ImageIcon size={20} color={colors.green} />} onPress={() => fromGallery('photo')} style={{ flex: 1, paddingHorizontal: 8 }} />
-            <Button title="Ma galerie" kind="secondary" icon={<ImageIcon size={20} color={colors.green} />} onPress={() => fromGallery('video')} style={{ flex: 1, paddingHorizontal: 8 }} />
+            <Button title="Ma galerie" kind="secondary" small={win.width < 360} icon={<ImageIcon size={win.width < 360 ? 18 : 20} color={colors.green} />} onPress={() => fromGallery('photo')} style={{ flex: 1, paddingHorizontal: 8 }} />
+            <Button title="Ma galerie" kind="secondary" small={win.width < 360} icon={<ImageIcon size={win.width < 360 ? 18 : 20} color={colors.green} />} onPress={() => fromGallery('video')} style={{ flex: 1, paddingHorizontal: 8 }} />
           </View>
         </View>
       )}

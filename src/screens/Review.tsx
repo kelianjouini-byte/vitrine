@@ -53,7 +53,7 @@ export function Review() {
                 </View>
               </View>
               <Title size={28} style={{ textAlign: 'center' }}>{celebrate.day ? "C'est programmé !" : "C'est publié !"}</Title>
-              <Body soft center>{`${celebrate.day ? `Le post de ${celebrate.by} partira ${dayLabel(parseDayKey(celebrate.day)).toLowerCase()}.` : `Le post de ${celebrate.by} est en ligne.`} ${celebrate.gained ? `+${celebrate.gained} points pour ${celebrate.by} et pour l'équipe.` : ''}`}</Body>
+              <Body soft center>{`${celebrate.day ? `Le post de ${celebrate.by} est rangé dans votre planning pour ${dayLabel(parseDayKey(celebrate.day)).toLowerCase()}. Ce jour-là, Vitrine vous le rappelle : un appui sur « Publier » et il part.` : `Le post de ${celebrate.by} est en ligne.`} ${celebrate.gained ? `+${celebrate.gained} points pour ${celebrate.by} et pour l'équipe.` : ''}`}</Body>
             </View>
           )}
           footer={<Button title={posts && posts.length ? 'Voir le post suivant' : 'Continuer'} onPress={() => setCelebrate(null)} style={{ minHeight: 60, marginTop: 8 }} />}
@@ -66,7 +66,7 @@ export function Review() {
     <ScrollView contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <BackButton onPress={back} />
-        <Title size={26} style={{ flex: 1 }}>{posts && posts.length > 1 ? `${posts.length} posts à valider` : 'Post à valider'}</Title>
+        <Title size={26} style={{ flex: 1 }}>{posts && posts.length > 1 ? `${posts.length} posts à valider` : posts?.[0]?.kind === 'story' ? 'Story à valider' : 'Post à valider'}</Title>
       </View>
 
       {done && <Notice tone={done.tone} title={done.title} text={done.text} />}
@@ -99,6 +99,9 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
   // Publication impossible parce que les réseaux de CETTE boutique ne sont pas connectés.
   const [notConnected, setNotConnected] = useState(false);
   const [caption, setCaption] = useState(post.caption);
+  // Hashtags modifiables aussi (un hashtag faux ne doit pas partir tel quel).
+  const [tagsText, setTagsText] = useState(post.hashtags.join(' '));
+  const tags = tagsText.split(/\s+/).filter(Boolean).map((t) => (t.startsWith('#') ? t : `#${t}`));
   const [editing, setEditing] = useState(false);
   const [refusing, setRefusing] = useState(false);
   const [note, setNote] = useState('');
@@ -111,7 +114,7 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
     setError(null);
     unlockSounds();
     try {
-      const { publications: pubs, points } = await approvePost(post.id, story ? undefined : caption.trim());
+      const { publications: pubs, points } = await approvePost(post.id, story ? undefined : caption.trim(), story ? undefined : tags);
       const ok = pubs.filter((x) => x.status === 'published').length;
       if (!ok) {
         const err = pubs.find((x) => x.error)?.error ?? "La publication n'a pas pu partir. Le post reste à valider.";
@@ -140,18 +143,19 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
     const at = scheduledTime(day, prefs.hour).toISOString();
     try {
       const text = caption.trim();
-      const res = await schedulePendingPost(post.id, text, at);
+      const res = await schedulePendingPost(post.id, text, at, tags);
       // Boutique ouverte : le post entre tout de suite dans son planning. Une autre boutique le reçoit à son ouverture.
       if (post.shopId === business?.id) {
         const p: Post = {
           id: post.id, kind: 'post', mediaType: post.mediaType, imageUri: res.imageUrl ?? post.mediaUrls[0] ?? '', photoCount: res.photoCount,
-          caption: text, hashtags: post.hashtags, platforms: post.platforms.length ? post.platforms : ['instagram', 'facebook'],
+          caption: text, hashtags: tags, platforms: post.platforms.length ? post.platforms : ['instagram', 'facebook'],
           status: 'scheduled', scheduledFor: at, createdAt: post.submittedAt, publications: [], reviewState: 'approved',
         };
         upsertPost(p);
       }
       const label = dayLabel(parseDayKey(day)).toLowerCase();
-      onDone({ tone: 'green', title: `Programmé pour ${day === dayKey(new Date()) ? "aujourd'hui" : label}.`, text: `Le post de ${post.by} vous attendra dans le planning${post.shopName ? ` de ${post.shopName}` : ''}.` }, res.points, day);
+      // Rien ne part tout seul : ce jour-là, Vitrine rappelle et le patron appuie sur « Publier ».
+      onDone({ tone: 'green', title: `Programmé pour ${day === dayKey(new Date()) ? "aujourd'hui" : label}.`, text: `Le post de ${post.by} vous attendra dans le planning${place ? ` de la ${place}` : ''}. Ce jour-là, Vitrine vous le rappelle : un appui sur « Publier » et il part.` }, res.points, day);
     } catch (e) {
       setError(e instanceof NotConfiguredError ? "La programmation n'est pas encore activée sur le serveur." : e instanceof FriendlyError ? e.message : "Le post n'a pas pu être programmé. Réessayez.");
     } finally {
@@ -192,7 +196,10 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
         </View>
       ) : post.mediaUrls[0] ? (
         <View>
-          <Image source={{ uri: post.mediaUrls[0] }} accessibilityLabel={post.mediaType === 'video' ? 'Image du Reel' : 'Photo du post'} style={{ width: '100%', aspectRatio: story || post.mediaType === 'video' ? 9 / 16 : 4 / 5, maxHeight: 420, borderRadius: 16, backgroundColor: colors.greenSoft }} resizeMode="cover" />
+          <Image source={{ uri: post.mediaUrls[0] }} accessibilityLabel={post.mediaType === 'video' ? 'Image du Reel' : 'Photo du post'} style={story || post.mediaType === 'video'
+            // Story et Reel : en hauteur, comme sur le téléphone du client (pas recoupés en carré).
+            ? { height: 420, aspectRatio: 9 / 16, alignSelf: 'center', borderRadius: 16, backgroundColor: colors.greenSoft }
+            : { width: '100%', aspectRatio: 4 / 5, maxHeight: 420, borderRadius: 16, backgroundColor: colors.greenSoft }} resizeMode="cover" />
           {post.mediaType === 'video' && (
             <View style={{ position: 'absolute', top: 10, right: 10 }}><Badge text="Reel" tone="grey" /></View>
           )}
@@ -211,12 +218,20 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
             accessibilityLabel="Texte du post"
             style={{ minHeight: 140, borderRadius: 14, borderWidth: 1.5, borderColor: colors.green, backgroundColor: '#fff', padding: 14, fontSize: 16, lineHeight: 23, color: colors.text, fontFamily: fonts.body, textAlignVertical: 'top' }}
           />
+          <TextInput
+            value={tagsText}
+            onChangeText={setTagsText}
+            multiline
+            autoCapitalize="none"
+            accessibilityLabel="Hashtags du post"
+            style={{ minHeight: 110, borderRadius: 14, borderWidth: 1.5, borderColor: colors.green, backgroundColor: '#fff', padding: 14, fontSize: 15, lineHeight: 22, color: colors.green, fontFamily: fonts.body, textAlignVertical: 'top' }}
+          />
           <Button title="Valider mes modifications" kind="secondary" icon={<CheckIcon size={18} color={colors.green} />} onPress={() => setEditing(false)} />
         </View>
       ) : (
         <View style={{ gap: 6 }}>
           <Body size={16} style={{ lineHeight: 23 }}>{caption}</Body>
-          {post.hashtags.length ? <Body size={15} style={{ color: colors.green }}>{post.hashtags.join(' ')}</Body> : null}
+          {tags.length ? <Body size={15} style={{ color: colors.green }}>{tags.join(' ')}</Body> : null}
         </View>
       ))}
 
@@ -235,7 +250,7 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
         <>
           <Button title={place ? `Publier pour la ${place}` : 'Publier'} icon={<CheckIcon size={20} />} loading={busy === 'publish'} disabled={(!caption.trim() && !story) || busy === 'schedule'} onPress={publish} style={{ minHeight: 60 }} />
           {!story && !editing && <SchedulePicker hour={prefs.hour} busy={busy === 'schedule'} disabled={!caption.trim() || busy === 'publish'} onSchedule={schedule} />}
-          {!story && !editing && <Button title="Modifier le texte" kind="secondary" icon={<PencilIcon size={18} color={colors.green} />} onPress={() => setEditing(true)} />}
+          {!story && !editing && <Button title="Modifier le texte et les hashtags" kind="secondary" icon={<PencilIcon size={18} color={colors.green} />} onPress={() => setEditing(true)} />}
           <Button title="Refuser" kind="danger" onPress={() => setRefusing(true)} />
         </>
       )}

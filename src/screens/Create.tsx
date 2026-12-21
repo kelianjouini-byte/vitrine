@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { unlockSounds } from '../lib/sfx';
-import { ActivityIndicator, Image, Platform as RNPlatform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Platform as RNPlatform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { Body, Button, Chip, Field, Notice, PlatformPicker, defaultPlatforms, unconnectedPlatforms, Title, BackButton } from '../components/ui';
+import { Body, Button, Chip, Field, Notice, PlatformPicker, PatronNetworksNote, defaultPlatforms, unconnectedPlatforms, Title, BackButton } from '../components/ui';
 import { CameraIcon, CheckIcon, CropIcon, ImageIcon, PencilIcon, RefreshIcon, SparkIcon, TrashIcon, SendIcon } from '../components/icons';
 import { colors, fonts, glassSurface, radius } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { upcomingEvents } from '../lib/events';
 import { isBackendConfigured } from '../lib/config';
-import { AiLimitError, ensureSession, exampleCaption, FriendlyError, generatePost, NotConfiguredError, publishPost, publishStory, saveBusinessRemote, submitPost, submitStory, uploadPhoto } from '../lib/api';
+import { AiLimitError, ensureSession, exampleCaption, FriendlyError, generatePost, NotConfiguredError, planPost, publishPost, publishStory, saveBusinessRemote, submitPost, submitStory, uploadPhoto } from '../lib/api';
 import { autoCrop, CENTERED, formatRatio, MAX_PHOTOS, renderCrop, takePhotos, type Framing, type PhotoFormat, type PickedPhoto, type RawPhoto } from '../lib/photo';
 import { OverlayEditor, OverlayStage, OverlayStatus, OverlayTools, useOverlayText } from '../components/TextOverlay';
 import { hasOverlay } from '../lib/overlay';
@@ -36,7 +36,7 @@ const FORMAT: PhotoFormat = 'portrait';
  * aussi en story, en plein écran, avec un petit texte écrit dessus.
  */
 export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoStory }: { occasionId?: string; initialPhoto?: RawPhoto; idea?: PostIdea; plannedFor?: string; note?: string; alsoStory?: boolean }) {
-  const { business, back, go, upsertPost, connections, saveBusiness, prefs, canPublish, refreshTeam, refreshBilling } = useApp();
+  const { business, back, go, upsertPost, connections, isPatron, team, saveBusiness, prefs, canPublish, refreshTeam, refreshBilling } = useApp();
   // Post préparé à l'avance depuis le planning : « Vendredi 6 novembre ».
   const plannedLabel = plannedFor ? dayLabel(parseDayKey(plannedFor)) : null;
   const b = business!;
@@ -59,6 +59,8 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
   const [platforms, setPlatforms] = useState<Platform[]>(() => defaultPlatforms(connections));
   // Le patron ne peut pas publier vers un réseau pas connecté : on le dit avant, plutôt qu'un faux « envoyé ».
   const blocked = canPublish && unconnectedPlatforms(platforms, connections).length > 0;
+  // Petit téléphone (320 px) : les boutons côte à côte prennent un texte un peu plus petit.
+  const narrow = useWindowDimensions().width < 360;
   const [error, setError] = useState<string | null>(null);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
   const [retryNotice, setRetryNotice] = useState<string | null>(null);
@@ -410,13 +412,16 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
       return;
     }
     // Aujourd'hui : l'heure du rappel est peut-être passée, le post est simplement prêt.
-    upsertPost(buildPost(tags, {
-      status: 'scheduled',
-      publications: [],
-      scheduledFor: scheduledTime(day, prefs.hour).toISOString(),
-      imagePaths,
-      idempotencyKey: idempotencyKey.current,
-    }));
+    const scheduledFor = scheduledTime(day, prefs.hour).toISOString();
+    const post = buildPost(tags, { status: 'scheduled', publications: [], scheduledFor, imagePaths, idempotencyKey: idempotencyKey.current });
+    upsertPost(post);
+    // Gardé aussi sur le serveur : le post se retrouve sur un autre téléphone (sinon, seulement sur celui-ci).
+    if (canPublish && imagePaths?.length) {
+      try {
+        await planPost({ postId: post.id, caption: post.caption, hashtags: tags, platforms: post.platforms, imagePaths, idempotencyKey: idempotencyKey.current, scheduledAt: scheduledFor });
+        upsertPost({ ...post, plannedOnServer: true });
+      } catch { /* hors ligne : il reste programmé sur ce téléphone */ }
+    }
     setBusy(false);
     if (then === 'settings') go({ name: 'connect' });
     else if (then === 'day') { go({ name: 'planning' }); go({ name: 'planDay', day }); }
@@ -638,7 +643,9 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
         </View>
       )}
 
-      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} keepNote="Votre post est gardé. Il vous attendra sur l'accueil, prêt à publier." onConnect={canPublish ? () => keepForLater(dayKey(new Date()), 'settings') : undefined} />
+      {isPatron
+        ? <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} keepNote="Votre post est gardé. Il vous attendra sur l'accueil, prêt à publier." onConnect={() => keepForLater(dayKey(new Date()), 'settings')} />
+        : <PatronNetworksNote connections={connections} patron={team?.ownerFirstName} canPublish={canPublish} />}
 
       {error && <Notice tone="red" title="Nous avons besoin de votre attention" text={error} />}
 
@@ -659,8 +666,8 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
         </>
       )}
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button title="Modifier" kind="secondary" icon={<PencilIcon size={18} color={colors.green} />} onPress={() => setEditing(true)} style={{ flex: 1 }} />
-        {!limit && <Button title="Autre texte" kind="secondary" icon={<RefreshIcon size={18} color={colors.green} />} onPress={() => generate()} style={{ flex: 1 }} />}
+        <Button title="Modifier" kind="secondary" small={narrow} icon={<PencilIcon size={18} color={colors.green} />} onPress={() => setEditing(true)} style={{ flex: 1, paddingHorizontal: 8 }} />
+        {!limit && <Button title="Autre texte" kind="secondary" small={narrow} icon={<RefreshIcon size={18} color={colors.green} />} onPress={() => generate()} style={{ flex: 1, paddingHorizontal: 8 }} />}
       </View>
       <Button title={slides.length > 1 ? 'Changer les photos' : 'Changer la photo, ou en ajouter'} kind="ghost" onPress={() => { setError(null); setPhase('photos'); }} />
     </ScrollView>

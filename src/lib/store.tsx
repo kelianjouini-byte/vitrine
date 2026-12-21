@@ -3,7 +3,7 @@ import { captureMetaReturn } from './metaReturn';
 import type { DayChoice, PlanChoices } from './planning';
 import { load, save, clearAll } from './storage';
 import { onNotificationTap, scheduleReminders } from './notifications';
-import { billingStatus, fetchBusinessRemote, fetchPostStats, fetchRemotePosts, NotConfiguredError, setCurrentShop, signOut, socialConnections, teamContext } from './api';
+import { billingStatus, currentUserId, fetchBusinessRemote, fetchPostStats, fetchRemotePosts, NotConfiguredError, saveShopSettingsRemote, setCurrentShop, signOut, socialConnections, teamContext } from './api';
 import { isPatron as isPatronRole, type TeamContext } from './team';
 import { isLiveStatus, type BillingStatus } from './billing';
 import { isBackendConfigured } from './config';
@@ -119,6 +119,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const shopRef = useRef<ShopRef | null>(null);
   // Dernière équipe connue (lue par switchShop juste après l'ajout d'une boutique).
   const teamRef = useRef<TeamContext | null>(null);
+  // La fiche ouverte, lue sans attendre un nouveau rendu (pour voir ce qui a changé à l'enregistrement).
+  const businessRef = useRef<Business | null>(null);
+  useEffect(() => { businessRef.current = business; }, [business]);
   const k = (base: string) => `${base}${suffix(shopRef.current)}`;
 
   const refreshBilling = useCallback(async () => {
@@ -166,6 +169,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setPlanChoices(await load<PlanChoices>(k('planChoices'), {}));
       // On affiche l'app tout de suite ; l'état des réseaux arrive juste après.
       setReady(true);
+      // Personne n'est encore connecté (1re visite) : rien à demander au serveur, la connexion s'en chargera.
+      if (isBackendConfigured && !(await currentUserId().catch(() => null))) return;
       setConnections(await socialConnections());
       // Équipe et boutiques : qui est connecté (patron, employé) et quelle boutique est ouverte.
       await loadTeam().catch(() => {});
@@ -199,6 +204,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const replace = useCallback((r: Route) => setStack((s) => [...s.slice(0, -1), r]), []);
 
   const saveBusiness = useCallback(async (b: Business) => {
+    const prev = businessRef.current;
+    businessRef.current = b;
+    // Réglages de la boutique changés par un patron : envoyés aussi au serveur (employés, autres téléphones).
+    const shared = (x: Business | null) => JSON.stringify([x?.closedDays ?? null, x?.holidays ?? null, x?.myDates ?? null]);
+    const patron = !teamRef.current || isPatronRole(teamRef.current.role);
+    if (b.id && patron && isBackendConfigured && shared(prev) !== shared(b)) saveShopSettingsRemote(b).catch(() => {});
     setBusiness(b);
     setTeam((t) => (t && b.id ? { ...t, shops: t.shops.map((s) => (s.id === b.id ? { ...s, ...b } : s)) } : t));
     await save(k('business'), b);
@@ -232,10 +243,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCurrentShop(ref.id);
     await save('shop', ref);
     const local = changed ? await load<Business | null>(k('business'), null) : null;
-    // Les réglages gardés seulement sur le téléphone (jours de fermeture, jours fériés, mes dates) restent ; le reste vient du serveur.
+    // Jours de fermeture, jours fériés, mes dates : ceux du serveur (choisis par le patron), sinon ceux du téléphone.
     setBusiness((cur) => {
       const base = changed ? local : cur;
-      const next: Business = { ...(base ?? {}), ...shop, closedDays: base?.closedDays, holidays: base?.holidays, myDates: base?.myDates };
+      const next: Business = { ...(base ?? {}), ...shop, closedDays: shop.closedDays ?? base?.closedDays, holidays: shop.holidays ?? base?.holidays, myDates: shop.myDates ?? base?.myDates };
       save(k('business'), next);
       return next;
     });

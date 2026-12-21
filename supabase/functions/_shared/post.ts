@@ -47,6 +47,44 @@ const ENGLISH_TAGS = new Set([
 ]);
 
 /**
+ * Mots anglais que l'IA glisse parfois dans un texte français (« Venez nous render visite »).
+ * Un texte qui en contient est refusé : le modèle suivant réécrit.
+ */
+const ENGLISH_WORDS = /\b(render|the|and|with|your|our|enjoy|fresh|today|happy|sweet|homemade|bakery|christmas|weekend vibes)\b/i;
+
+/** Un texte de post qui est en fait une remarque sur la photo (« Il manque quelque chose à cette photo… »). */
+const PHOTO_REMARK = /\b(cette|la) photo\b|\bphoto (est|semble|manque)\b|\bbanque d'images\b/i;
+
+/** Arrondissement d'après le code postal (Paris 750xx, Marseille 130xx, Lyon 6900x), sinon null. */
+export function arrondissement(postalCode: string | null | undefined): { city: string; n: number } | null {
+  const pc = String(postalCode ?? '').trim();
+  const m = /^(75|13|69)0(\d\d)$/.exec(pc);
+  if (!m) return null;
+  const n = Number(m[2]);
+  if (m[1] === '75' && n >= 1 && n <= 20) return { city: 'Paris', n };
+  if (m[1] === '13' && n >= 1 && n <= 16) return { city: 'Marseille', n };
+  if (m[1] === '69' && pc.startsWith('6900') && n >= 1 && n <= 9) return { city: 'Lyon', n };
+  return null;
+}
+
+/**
+ * Hashtags locaux : retire les numéros d'arrondissement faux (« #13e » pour Marseille 13006, qui est le 6e)
+ * et les codes postaux nus (« #13006 »), que personne ne cherche.
+ */
+export function fixLocalTags(tags: string[], postalCode: string | null | undefined): string[] {
+  const arr = arrondissement(postalCode);
+  return tags.filter((t) => {
+    const v = t.slice(1).toLowerCase();
+    // Code postal seul, ou collé à la ville : personne ne le cherche.
+    if (/^(paris|marseille|lyon)?\d{5}$/.test(v)) return false;
+    // « #13e », « #marseille13e », « #6eme » : gardé seulement si c'est le bon arrondissement.
+    const m = /^(paris|marseille|lyon)?(\d{1,2})(e|eme|er)?$/.exec(v);
+    if (!m) return true;
+    return !!arr && Number(m[2]) === arr.n && (!m[1] || m[1] === arr.city.toLowerCase());
+  });
+}
+
+/**
  * Transforme la réponse de l'IA en publication utilisable, ou null si elle est vraiment inutilisable.
  * Accepte les petites variations des modèles (hashtags en texte, un seul des deux textes, objet imbriqué...).
  */
@@ -62,6 +100,8 @@ export function normalizePost(content: string): AiOutput | null {
   const fb = str(raw.facebook_caption);
   const caption = ig || fb;
   if (caption.length < 10) return null;
+  // Mot anglais, ou remarque sur la photo à la place d'un texte de post : on fait réécrire.
+  if (ENGLISH_WORDS.test(caption) || ENGLISH_WORDS.test(fb) || PHOTO_REMARK.test(caption)) return null;
   const rawTags = Array.isArray(raw.hashtags) ? raw.hashtags.map(String) : str(raw.hashtags).split(/[\s,]+/);
   const hashtags = [...new Set(rawTags.map((h) => h.trim().replace(/\s+/g, '')).filter((h) => h.replace('#', '').length > 1).map((h) => (h.startsWith('#') ? h : `#${h}`)))]
     .filter((h) => !ENGLISH_TAGS.has(h.slice(1).toLowerCase()))

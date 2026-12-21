@@ -33,7 +33,8 @@ export function Label({ children }: { children: React.ReactNode }) {
 }
 
 type BtnKind = 'primary' | 'secondary' | 'ghost' | 'danger';
-export function Button({ title, onPress, kind = 'primary', loading, disabled, icon, style }: { title: string; onPress?: () => void; kind?: BtnKind; loading?: boolean; disabled?: boolean; icon?: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+/** small : texte un peu plus petit, pour 2 boutons côte à côte sur un petit téléphone (sinon le texte passe sur 2 lignes). */
+export function Button({ title, onPress, kind = 'primary', loading, disabled, icon, style, small }: { title: string; onPress?: () => void; kind?: BtnKind; loading?: boolean; disabled?: boolean; icon?: React.ReactNode; style?: StyleProp<ViewStyle>; small?: boolean }) {
   const bg = { primary: colors.green, secondary: glass.bgStrong, ghost: 'transparent', danger: glass.bgStrong }[kind];
   const off = Boolean(disabled) && !loading;
   const fg = off && kind === 'primary' ? colors.textSoft : { primary: colors.white, secondary: colors.green, ghost: colors.textSoft, danger: colors.redText }[kind];
@@ -54,9 +55,9 @@ export function Button({ title, onPress, kind = 'primary', loading, disabled, ic
       ]}
     >
       {loading ? <ActivityIndicator color={fg} /> : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 10 }}>
           {icon}
-          <Text style={{ color: fg, fontSize: kind === 'ghost' ? 16 : 18, fontWeight: '700', fontFamily: fonts.body }}>{title}</Text>
+          <Text style={{ color: fg, fontSize: kind === 'ghost' || small ? 16 : 18, fontWeight: '700', fontFamily: fonts.body }}>{title}</Text>
         </View>
       )}
     </Pressable>
@@ -248,6 +249,16 @@ export function PlatformPicker({ value, onChange, connections, onConnect, keepNo
       )}
     </View>
   );
+}
+
+/**
+ * Employé : pas de cartes Instagram / Facebook ni de « Connecter » (c'est le patron qui s'en occupe).
+ * S'il publie seul et que les réseaux de la boutique ne sont pas connectés, on lui dit simplement qui peut le faire.
+ */
+export function PatronNetworksNote({ connections, patron, canPublish }: { connections: SocialConnection[]; patron?: string; canPublish: boolean }) {
+  if (!canPublish || !unconnectedPlatforms(['instagram', 'facebook'], connections).length) return null;
+  const who = patron?.trim() || 'votre patron';
+  return <Notice tone="orange" title="Instagram et Facebook ne sont pas encore connectés" text={`C'est ${who} qui s'en occupe. En attendant, gardez votre post pour plus tard.`} />;
 }
 
 /** Vignette d'un post, d'un Reel ou d'une story (Mes posts, bilan). Une story vidéo n'a pas d'image gardée : on montre une icône. */

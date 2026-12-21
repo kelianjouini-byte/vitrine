@@ -110,13 +110,18 @@ export function dayLabel(d: Date): string {
 }
 
 /** Conseil de base de la semaine : 3 posts, 2 stories, les autres jours au repos. Les jours de fermeture restent au repos. */
-export function weekRhythm(closedDays: number[] = []): DayKind[] {
+export function weekRhythm(closedDays: number[] = [], sundayOpen = false): DayKind[] {
   const out: DayKind[] = Array(7).fill('rest');
   const open = (i: number) => !closedDays.includes(i) && out[i] === 'rest';
   for (const i of POST_DAYS.filter((i) => !closedDays.includes(i)).slice(0, WEEK_GOAL.post)) out[i] = 'post';
-  for (const i of STORY_DAYS.filter(open).slice(0, WEEK_GOAL.story)) out[i] = 'story';
+  // Commerces ouverts le dimanche matin (boulangerie, boucherie...) : une story le dimanche, leur grand jour.
+  const storyDays = sundayOpen ? [6, ...STORY_DAYS.filter((i) => i !== 6)] : STORY_DAYS;
+  for (const i of storyDays.filter(open).slice(0, WEEK_GOAL.story)) out[i] = 'story';
   return out;
 }
+
+/** Métiers souvent ouverts le dimanche matin (sauf si le commerçant a coché le dimanche comme jour de fermeture). */
+const SUNDAY_TRADES: Business['businessType'][] = ['boulangerie', 'patisserie', 'chocolatier', 'boucherie', 'poissonnerie', 'fromagerie', 'primeur', 'restaurant'];
 
 /** Idées de posts : simples, sans prix ni promotion inventés. */
 function postIdeas(products: string[]): PostIdea[] {
@@ -152,7 +157,7 @@ const weekIndex = (start: Date) => Math.floor(Date.UTC(start.getFullYear(), star
  */
 export function buildWeek(b: Business, start: Date, choices: PlanChoices, events: CommercialEvent[], holidays: CommercialEvent[] = [], dates: CommercialEvent[] = []): PlanDay[] {
   const closedDays = b.closedDays ?? [];
-  const rhythm = weekRhythm(closedDays);
+  const rhythm = weekRhythm(closedDays, SUNDAY_TRADES.includes(b.businessType));
   const pIdeas = postIdeas(splitProducts(b.specialties));
   const w = weekIndex(start);
   const days: PlanDay[] = rhythm.map((advice, i) => {
