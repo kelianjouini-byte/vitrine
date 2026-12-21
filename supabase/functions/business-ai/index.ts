@@ -4,6 +4,7 @@
 import { handler, HttpError, json } from '../_shared/http.ts';
 import { admin } from '../_shared/db.ts';
 import { pickOccasions, searchBusiness } from '../_shared/openai.ts';
+import { saveAiUsage, type AiCall } from '../_shared/aiUsage.ts';
 
 const MAX_PER_HOUR = 15;
 
@@ -25,12 +26,16 @@ Deno.serve(handler(async (req) => {
   if ((count ?? 0) >= MAX_PER_HOUR) throw new HttpError(429, 'rate_limited', 'Vous allez un peu vite ! Réessayez dans quelques minutes.');
   await db.from('ai_lookups').insert({ user_id: userId, kind: action });
 
+  // Coût de l'IA (tableau de bord) : la boutique n'existe pas encore, on note le compte.
+  const meter: AiCall[] = [];
+  const save = () => saveAiUsage(db, { userId, feature: action }, meter);
+
   if (action === 'detect') {
     const name = String(body.business_name ?? '').trim().slice(0, 120);
     const city = String(body.city ?? '').trim().slice(0, 120);
     const postalCode = String(body.postal_code ?? '').trim().slice(0, 5);
     if (name.length < 2 || city.length < 2) throw new HttpError(400, 'bad_request', 'Nom ou ville manquant.');
-    return json(await searchBusiness({ name, city, postalCode }));
+    return json(await searchBusiness({ name, city, postalCode }, meter).finally(save));
   }
 
   const trade = String(body.trade ?? '').trim().slice(0, 80);
@@ -40,5 +45,5 @@ Deno.serve(handler(async (req) => {
     description: String(o.description ?? '').slice(0, 160),
   })).filter((o: { key: string }) => /^[a-z0-9-]+$/.test(o.key));
   if (!trade || catalog.length === 0) throw new HttpError(400, 'bad_request', 'Métier manquant.');
-  return json({ keys: await pickOccasions(trade, catalog) });
+  return json({ keys: await pickOccasions(trade, catalog, meter).finally(save) });
 }));

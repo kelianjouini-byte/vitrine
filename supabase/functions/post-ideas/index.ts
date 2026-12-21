@@ -4,10 +4,11 @@ import { requireAccess } from '../_shared/access.ts';
 import { handler, json } from '../_shared/http.ts';
 import { rateLimit, requireMerchant } from '../_shared/db.ts';
 import { suggestIdeas } from '../_shared/openai.ts';
+import { saveAiUsage, type AiCall } from '../_shared/aiUsage.ts';
 import { IDEAS_PROMPT_VERSION } from '../_shared/ideas.ts';
 
 Deno.serve(handler(async (req) => {
-  const { db, business, company } = await requireMerchant(req);
+  const { db, userId, business, company } = await requireMerchant(req);
   await requireAccess(db, company);
   const body = await req.json().catch(() => ({}));
 
@@ -28,6 +29,8 @@ Deno.serve(handler(async (req) => {
   const lastVote = new Map<string, number>();
   for (const v of votes ?? []) if (!lastVote.has(v.idea_title)) lastVote.set(v.idea_title, v.vote);
 
+  // Coût de l'IA (tableau de bord), enregistré même si l'IA échoue.
+  const meter: AiCall[] = [];
   const ideas = await suggestIdeas({
     businessName: business.business_name,
     trade: business.trade || business.business_type,
@@ -43,7 +46,7 @@ Deno.serve(handler(async (req) => {
     liked: [...lastVote].filter(([, v]) => v > 0).map(([t]) => t),
     disliked: [...lastVote].filter(([, v]) => v < 0).map(([t]) => t),
     today: new Date().toISOString().slice(0, 10),
-  });
+  }, meter).finally(() => saveAiUsage(db, { businessId: business.id, userId, feature: 'ideas' }, meter));
 
   await db.from('post_ideas').insert({ business_id: business.id, ideas: { version: IDEAS_PROMPT_VERSION, list: ideas } });
   return json({ ideas });

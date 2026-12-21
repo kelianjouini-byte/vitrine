@@ -16,6 +16,8 @@ export const TRIAL_ALERT_DAYS = 3;
 /** Plafond de textes IA par boutique et par mois (offre Vitrine Équipe : 600 pour la boutique principale). */
 export const DEFAULT_AI_CAP = 150;
 export const TEAM_AI_CAP = 600;
+/** Taux de la Banque de France le 18 déc. 2026 : 1 € = 1,0704 $, soit 1 $ ≈ 0,93 €. Réglable par le secret USD_EUR. */
+export const DEFAULT_USD_EUR = 0.93;
 
 const LIVE = ['trialing', 'active', 'past_due', 'unpaid', 'paused'];
 
@@ -33,6 +35,15 @@ export interface DashboardInput {
   posts: Row[];
   /** Textes IA comptés ce mois-ci (une ligne par texte : { business_id }). */
   aiTexts: Row[];
+  /**
+   * Coût de l'IA ce mois-ci (table ai_usage) : { business_id, user_id, cost_usd, billed, tokens_in, tokens_out }.
+   * Une ligne sans boutique (recherche faite à l'inscription) compte pour la boutique principale de ce compte.
+   */
+  aiUsage?: Row[];
+  /** 1 dollar = X euros (secret USD_EUR, sinon DEFAULT_USD_EUR). */
+  usdToEur?: number;
+  /** true quand la facturation de l'IA est activée (secret AI_PAID=1). */
+  aiPaid?: boolean;
   /** id du compte -> e-mail */
   emails: Record<string, string | null>;
   /** Début du mois en cours (heure de Paris). */
@@ -53,6 +64,8 @@ export interface ShopLine {
   lastPostAt: string | null;
   aiTexts: number;
   aiCap: number | null;
+  /** Coût de l'IA ce mois-ci, en euros (prix Google, même quand l'IA gratuite est utilisée). */
+  aiCostEur: number;
 }
 
 export interface CompanyLine {
@@ -86,6 +99,14 @@ export interface CompanyLine {
   postsThisMonth: number;
   lastPostAt: string | null;
   aiTexts: number;
+  /** Coût de l'IA ce mois-ci pour toutes ses boutiques, en euros (prix Google). */
+  aiCostEur: number;
+  /** Part réellement payée (appels faits avec la facturation activée). */
+  aiBilledEur: number;
+  /** Nombre d'appels à l'IA ce mois-ci. */
+  aiCalls: number;
+  /** Ce qu'il paie par mois moins le coût de l'IA (null s'il ne paie pas). */
+  marginEur: number | null;
   free: boolean;
 }
 
@@ -110,6 +131,13 @@ export interface Dashboard {
     totalShops: number;
     postsThisMonth: number;
     freeAccounts: number;
+    /** Coût de l'IA ce mois-ci, tous les comptes (offerts compris), en euros. */
+    aiCostEur: number;
+    aiBilledEur: number;
+    aiCalls: number;
+    /** Coût moyen de l'IA par client payant, en euros (null sans client payant). */
+    aiCostPerPayingEur: number | null;
+    aiPaid: boolean;
   };
   offers: Record<string, number>;
   companies: CompanyLine[];
@@ -145,6 +173,21 @@ export function buildDashboard(input: DashboardInput): Dashboard {
   const mains = input.businesses.filter((b) => !b.main_business_id);
   const subBy = new Map(input.subscriptions.map((s) => [s.business_id, s]));
   const planBy = new Map(plans.map((p) => [p.id, p]));
+  const rate = input.usdToEur && input.usdToEur > 0 ? input.usdToEur : DEFAULT_USD_EUR;
+  // Coût IA par boutique : les lignes sans boutique vont à la boutique principale du compte.
+  const mainByOwner = new Map(mains.map((b) => [b.owner_id, b.id]));
+  const aiBy = new Map<string, { usd: number; billedUsd: number; calls: number }>();
+  for (const u of input.aiUsage ?? []) {
+    const shopId = u.business_id ?? mainByOwner.get(u.user_id);
+    if (!shopId) continue;
+    const cur = aiBy.get(shopId) ?? { usd: 0, billedUsd: 0, calls: 0 };
+    const usd = Number(u.cost_usd) || 0;
+    cur.usd += usd;
+    if (u.billed) cur.billedUsd += usd;
+    cur.calls += 1;
+    aiBy.set(shopId, cur);
+  }
+  const eur = (usd: number) => Math.round(usd * rate * 10_000) / 10_000;
 
   const shopLine = (b: Row, planId: string | null, isMain: boolean, free: boolean): ShopLine => {
     const social = input.socialAccounts.filter((a) => a.business_id === b.id && a.connection_status === 'connected');
@@ -162,6 +205,7 @@ export function buildDashboard(input: DashboardInput): Dashboard {
       lastPostAt: last,
       aiTexts: input.aiTexts.filter((t) => t.business_id === b.id).length,
       aiCap: aiCapFor(planId, plans, isMain, free),
+      aiCostEur: eur(aiBy.get(b.id)?.usd ?? 0),
     };
   };
 
@@ -221,6 +265,10 @@ export function buildDashboard(input: DashboardInput): Dashboard {
       postsThisMonth: shops.reduce((n, s) => n + s.postsThisMonth, 0),
       lastPostAt,
       aiTexts: shops.reduce((n, s) => n + s.aiTexts, 0),
+      aiCostEur: eur(shops.reduce((n, s) => n + (aiBy.get(s.id)?.usd ?? 0), 0)),
+      aiBilledEur: eur(shops.reduce((n, s) => n + (aiBy.get(s.id)?.billedUsd ?? 0), 0)),
+      aiCalls: shops.reduce((n, s) => n + (aiBy.get(s.id)?.calls ?? 0), 0),
+      marginEur: null,
       free,
     };
   });
@@ -252,6 +300,10 @@ export function buildDashboard(input: DashboardInput): Dashboard {
   alerts.sort((a, b) => alertRank[a.kind] - alertRank[b.kind]);
 
   const paying = companies.filter((c) => c.payState === 'paye' || c.payState === 'paiement_echoue');
+  for (const c of companies) {
+    if (c.monthlyCents > 0) c.marginEur = Math.round((c.monthlyCents / 100 - c.aiCostEur) * 100) / 100;
+  }
+  const aiCostEur = companies.reduce((n, c) => n + c.aiCostEur, 0);
   const founderPlan = planBy.get('founder');
   const founderTaken = companies.filter((c) => c.offer === 'fondateur').length;
   const founderPlaces = Number(founderPlan?.places ?? 0);
@@ -273,6 +325,11 @@ export function buildDashboard(input: DashboardInput): Dashboard {
       totalShops: companies.filter((c) => !c.free).reduce((n, c) => n + c.shopCount, 0),
       postsThisMonth: companies.filter((c) => !c.free).reduce((n, c) => n + c.postsThisMonth, 0),
       freeAccounts: companies.filter((c) => c.free).length,
+      aiCostEur: Math.round(aiCostEur * 10_000) / 10_000,
+      aiBilledEur: Math.round(companies.reduce((n, c) => n + c.aiBilledEur, 0) * 10_000) / 10_000,
+      aiCalls: companies.reduce((n, c) => n + c.aiCalls, 0),
+      aiCostPerPayingEur: paying.length ? Math.round(paying.reduce((n, c) => n + c.aiCostEur, 0) / paying.length * 10_000) / 10_000 : null,
+      aiPaid: Boolean(input.aiPaid),
     },
     offers,
     companies,

@@ -33,7 +33,7 @@ Deno.serve(handler(async (req) => {
   const monthStart = parisMonthStart(now);
   const since = new Date(Math.min(monthStart.getTime(), now.getTime() - 60 * DAY)).toISOString();
 
-  const [businesses, subscriptions, plans, team, social, posts, ai] = await Promise.all([
+  const [businesses, subscriptions, plans, team, social, posts, ai, usage] = await Promise.all([
     loadBusinesses(),
     db.from('subscriptions').select('business_id, plan, status, stripe_subscription_id, cancel_at_period_end, founder_number, current_period_end'),
     db.from('plans').select('id, name, monthly_price_cents, extra_shop_price_cents, places, active, limits'),
@@ -43,7 +43,10 @@ Deno.serve(handler(async (req) => {
     db.from('posts').select('business_id, published_at').in('status', ['published', 'partially_published']).gte('published_at', since).limit(20000),
     // Un texte IA compté = génération réussie liée à un post (même règle que le plafond 150 / 600).
     db.from('ai_generations').select('business_id').is('error', null).not('post_id', 'is', null).gte('created_at', monthStart.toISOString()).limit(50000),
+    // Coût de l'IA ce mois-ci (migration 20261221170000 ; table absente = rien à afficher).
+    db.from('ai_usage').select('business_id, user_id, cost_usd, billed').gte('created_at', monthStart.toISOString()).limit(100000),
   ]);
+  if (usage.error) console.warn('[admin-dashboard] coût IA illisible', usage.error.message);
   for (const r of [businesses, subscriptions, plans, team, social, posts, ai]) {
     if (r.error) throw new Error(r.error.message);
   }
@@ -66,5 +69,8 @@ Deno.serve(handler(async (req) => {
     socialAccounts: social.data ?? [],
     posts: posts.data ?? [],
     aiTexts: ai.data ?? [],
+    aiUsage: usage.error ? [] : usage.data ?? [],
+    usdToEur: Number(env('USD_EUR')) || undefined,
+    aiPaid: env('AI_PAID') === '1',
   }));
 }));
