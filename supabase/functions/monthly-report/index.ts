@@ -5,13 +5,14 @@
 import { handler, HttpError, json } from '../_shared/http.ts';
 import { rateLimit, requireMerchant } from '../_shared/db.ts';
 import { writeAdvice } from '../_shared/openai.ts';
+import { saveAiUsage, type AiCall } from '../_shared/aiUsage.ts';
 import { REPORT_PROMPT_VERSION } from '../_shared/report.ts';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const int = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
 
 Deno.serve(handler(async (req) => {
-  const { db, business } = await requireMerchant(req);
+  const { db, userId, business } = await requireMerchant(req);
   const body = await req.json().catch(() => ({}));
 
   const month = String(body.month ?? '');
@@ -36,6 +37,8 @@ Deno.serve(handler(async (req) => {
   })).filter((o: { name: string; date: string }) => o.name && /^\d{4}-\d{2}-\d{2}$/.test(o.date));
 
   const [y, m] = month.split('-').map(Number);
+  // Coût de l'IA (tableau de bord), enregistré même si l'IA échoue.
+  const meter: AiCall[] = [];
   const advice = await writeAdvice({
     businessName: business.business_name,
     trade: business.trade || business.business_type,
@@ -50,7 +53,7 @@ Deno.serve(handler(async (req) => {
     inProgress,
     daysLeft,
     occasions,
-  });
+  }, meter).finally(() => saveAiUsage(db, { businessId: business.id, userId, feature: 'report' }, meter));
 
   await db.from('monthly_reports').insert({ business_id: business.id, month, posts_count: count, previous_count: previousCount, advice, prompt_version: REPORT_PROMPT_VERSION });
   return json({ advice });
