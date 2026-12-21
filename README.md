@@ -27,7 +27,7 @@ npx expo start --web        # ou l'ouvrir dans le navigateur
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | `.env` (app) | Clé publique Supabase (la sécurité repose sur la RLS) |
 | `OPENAI_API_KEY` | secrets Supabase | Écriture des posts par l'IA |
 | `OPENAI_MODEL` | secrets Supabase | Modèle multimodal (défaut `gpt-4.1-mini`) |
-| `GROQ_API_KEY` | secrets Supabase | Facultatif, offre gratuite Groq : IA essayée en premier (très rapide), Gemini prend le relais |
+| `GROQ_API_KEY` | secrets Supabase | Facultatif, offre gratuite Groq : secours si l'IA principale (Gemini payant) échoue ou tarde |
 | `GROQ_MODEL` | secrets Supabase | Modèle Groq qui lit les photos (défaut `qwen/qwen3.8-27b`) |
 | `AI_FALLBACK_MODEL` | secrets Supabase | Modèle de secours lancé si le premier est saturé ou met plus de 7 s (Gemini : `gemini-3.5-flash-lite` par défaut) |
 | `META_APP_ID`, `META_APP_SECRET` | secrets Supabase | Application Meta (connexion + publication) |
@@ -42,7 +42,6 @@ npx expo start --web        # ou l'ouvrir dans le navigateur
 | `PUBLIC_APP_URL` | secrets Supabase | Facultatif : adresse de la version web, seule adresse https autorisée au retour de la connexion Meta (par défaut `https://vitrineappli.fr/` ; l'ancienne adresse `https://kelianjouini-byte.github.io/vitrine/` reste acceptée) |
 | `STRIPE_SECRET_KEY` | secrets Supabase | Paiement des abonnements (clé secrète Stripe, `sk_test_…` ou `sk_live_…`) |
 | `STRIPE_WEBHOOK_SECRET` | secrets Supabase | Vérifie que les messages du webhook viennent bien de Stripe (`whsec_…`) |
-| `STRIPE_API_BASE` | essais seulement | Adresse d'un faux Stripe pour tester sur un serveur local. **Jamais en vrai** (par défaut `https://api.stripe.com`) |
 | `BREVO_API_KEY` | secrets Supabase | Envoie les e-mails de fin d'essai par Brevo (`xkeysib-…`) |
 
 **Aucune clé secrète ne doit jamais être mise dans l'app ou dans Git.**
@@ -80,10 +79,6 @@ Créer une clé sur https://platform.openai.com → API keys, ajouter un moyen d
 Offres : **15 jours offerts** (sans carte bancaire), puis **Mensuel 39 €/mois** (sans engagement) ou **Annuel 29 €/mois** (engagement 1 an, payé chaque mois). Les montants vivent dans la table `plans`.
 
 **Offre fondateur** (12 nov. 2026) : 29 €/mois sans engagement pour les 15 premières boutiques (`plans.places`), prix gardé tant que l'abonnement continue, boutique en plus 15 €. Tant qu'il reste des places, l'appli propose Fondateur + Mensuel (l'Annuel est masqué). Les places prises = abonnements `founder` en cours ; le webhook donne un numéro (`subscriptions.founder_number`). Pour fermer l'offre : `update public.plans set active = false where id = 'founder';` (les fondateurs la gardent).
-
-**Vitrine Équipe** (17 déc. 2026) : pour UNE boutique avec beaucoup d'employés (grande surface, franchisé). 69 €/mois sans engagement, employés illimités, **600 textes écrits par l'IA par mois**. Produit Stripe séparé « Vitrine Équipe » (`lookup_key` `vitrine_equipe`, créé automatiquement). Proposée à part (« Une grande équipe ? ») dans l'appli, mise en avant pour les équipes de 6 personnes ou plus, et dans l'e-mail de fin d'essai seulement pour elles. Un abonné peut y passer (ou revenir au Mensuel) sans repayer : action `switch` de la fonction `billing` (même carte, prorata Stripe).
-
-**Textes écrits par l'IA chaque mois** (`_shared/aiQuota.ts`) : 150 par boutique (Mensuel, Annuel, Fondateur, essai), 600 avec Vitrine Équipe (boutique principale), 150 pour une boutique en plus. « Refaire » compte, le petit texte des stories/Reels non. Compteur remis à zéro le 1er du mois (heure de Paris), visible dans « Mon abonnement » et sous chaque texte. Au-delà : erreur `monthly_ai_limit`, le commerçant écrit son texte lui-même et publie. Les nombres vivent dans `plans.limits.ai_generations_per_month`. Accès offert (`free`) : pas de limite.
 
 - Écran « Mon abonnement » (Réglages) → fonction `billing` → page de paiement Stripe Checkout (carte enregistrée, 1er prélèvement à la fin de l'essai).
 - Fin de l'essai sans abonnement : l'appli n'affiche plus que « Mon abonnement » (bilan des 15 jours + offres + suppression du compte), et le serveur refuse d'écrire ou de publier (`_shared/access.ts`, erreur `trial_over`). Seulement quand `STRIPE_SECRET_KEY` est défini. Accès offert à la main : `status = 'free'` dans `subscriptions`.
