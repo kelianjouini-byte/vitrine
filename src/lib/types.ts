@@ -124,6 +124,8 @@ export interface Post {
   imagePaths?: string[];
   /** Reel préparé à l'avance : la vidéo (texte et musique dedans) et son image, déjà sur le serveur. */
   videoPath?: string;
+  /** Post programmé aussi gardé sur le serveur (retrouvé sur un autre téléphone, retiré partout). */
+  plannedOnServer?: boolean;
   coverPath?: string | null;
   /** Clé anti-doublon de la publication (un post préparé n'est publié qu'une fois). */
   idempotencyKey?: string;

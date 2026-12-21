@@ -37,22 +37,28 @@ function Header({ title, noBack }: { title: string; noBack?: boolean }) {
 
 /** Une ligne de la liste : avatar, prénom, sous-titre, et à droite un interrupteur ou une flèche. */
 function PersonRow({ name, sub, right, onPress, first }: { name: string; sub: string; right?: React.ReactNode; onPress?: () => void; first?: boolean }) {
-  const content = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: 'rgba(36,51,43,0.08)' }}>
+  const who = (
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <IconTile size={44}><PersonIcon size={22} color={colors.green} /></IconTile>
       <View style={{ flex: 1 }}>
         <Body style={{ fontWeight: '700' }}>{name}</Body>
         <Body soft size={14}>{sub}</Body>
       </View>
-      {right ?? (onPress ? <Chevron /> : null)}
+      {!right && onPress ? <Chevron /> : null}
     </View>
   );
-  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}, ${sub}`}>{content}</Pressable> : content;
+  // L'interrupteur à droite est À CÔTÉ de la zone qui ouvre la fiche : le toucher ne change que lui.
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: 'rgba(36,51,43,0.08)' }}>
+      {onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}, ${sub}`} style={{ flex: 1 }}>{who}</Pressable> : who}
+      {right}
+    </View>
+  );
 }
 
 /** Réglages › Mon équipe : les patrons, les employés (avec « Publie seul »), et le bouton pour ajouter. */
 export function Team() {
-  const { go, team, refreshTeam, teamTab } = useApp();
+  const { go, team, refreshTeam, teamTab, billing } = useApp();
   const shops = team?.shops ?? [];
   const { list, error, reload, setList } = useTeamList();
   const [saving, setSaving] = useState<string | null>(null);
@@ -221,7 +227,7 @@ export function Team() {
 
           {!many && <Button title="Ajouter un employé" icon={<PlusIcon size={22} color={colors.white} />} onPress={() => go({ name: 'teamAdd' })} style={{ minHeight: 60 }} />}
           <View style={{ height: 4 }} />
-          <Body soft size={14} center>Les employés sont gratuits, autant qu'il en faut.</Body>
+          <Body soft size={14} center>{billing?.subscription?.plan === 'team' ? 'Toute votre équipe est comprise dans Vitrine Équipe.' : "Jusqu'à 5 employés sont compris. Plus grande équipe : Vitrine Équipe."}</Body>
           {withPoints && <Body soft size={14} center>Vos employés voient leurs propres points et la barre de l'équipe, jamais ceux des collègues. Ils savent que vous voyez ce détail.</Body>}
         </>
       )}

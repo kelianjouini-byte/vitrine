@@ -24,7 +24,7 @@ type AdviceState =
 
 /** « Mon bilan » : les vrais chiffres du mois, la comparaison avec le mois d'avant et un conseil. */
 export function Report({ initialMonth }: { initialMonth?: Month }) {
-  const { business, posts, back, go, stats, refreshStats, connections } = useApp();
+  const { business, posts, back, go, stats, refreshStats, connections, isPatron } = useApp();
   useEffect(() => { refreshStats(); }, [refreshStats]);
   const connected = connections.some((c) => c.status === 'connected');
   const b = business!;
@@ -82,7 +82,7 @@ export function Report({ initialMonth }: { initialMonth?: Month }) {
         <ChartUpIcon size={26} color={colors.green} />
       </View>
 
-      {firstTime ? <FirstReport onPublish={() => go({ name: 'home' })} connected={connected} onConnect={() => go({ name: 'connect' })} /> : <>
+      {firstTime ? <FirstReport onPublish={() => go({ name: 'home' })} connected={connected || !isPatron} onConnect={() => go({ name: 'connect' })} /> : <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <MonthArrow label="‹" a11y="Mois précédent" enabled={canGoBack} onPress={() => setMonth(addMonths(month, -1))} />
         <View style={{ flex: 1, alignItems: 'center', gap: 4 }}>
@@ -116,7 +116,7 @@ export function Report({ initialMonth }: { initialMonth?: Month }) {
             <Text style={{ color: colors.white, fontSize: 17, fontFamily: fonts.body }}>
               {connected ? 'Instagram et Facebook n\'ont pas encore donné de chiffre pour ce mois.' : 'Connectez Instagram et Facebook pour voir combien de clients voient vos publications.'}
             </Text>
-            {!connected && <Button title="Connecter mes réseaux" kind="secondary" onPress={() => go({ name: 'connect' })} />}
+            {!connected && isPatron && <Button title="Connecter mes réseaux" kind="secondary" onPress={() => go({ name: 'connect' })} />}
           </View>
         )}
       </View>

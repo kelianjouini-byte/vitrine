@@ -24,6 +24,10 @@ export interface RemotePost {
   /** Validation par un patron (post d'un employé). */
   review_state?: 'pending' | 'approved' | 'rejected' | null;
   review_note?: string | null;
+  /** Post préparé ET programmé par ce compte lui-même (et non par un collègue ou le patron). */
+  by_me?: boolean;
+  /** Fichier principal sur le serveur (photo, ou vidéo d'un Reel). */
+  image_url?: string | null;
   publications: {
     platform: Platform;
     status: 'pending' | 'publishing' | 'published' | 'failed';
@@ -60,9 +64,11 @@ export function mergePosts(local: Post[], remote: RemotePost[], opts: { patron?:
   const byId = new Map(local.map((p) => [p.id, p]));
   for (const r of remote) {
     const mine = byId.get(r.id);
-    // Post d'un employé programmé par un patron : il arrive dans le planning de chaque patron, sur tous ses téléphones.
+    // Post programmé : celui d'un employé, que le patron a programmé, arrive chez chaque patron ;
+    // le sien (patron, ou employé qui publie seul) le suit sur tous ses téléphones.
     const teamScheduled = r.status === 'scheduled' && r.review_state === 'approved' && !!r.scheduled_at;
-    if (!mine && teamScheduled && opts.patron) {
+    if (!mine && teamScheduled && (opts.patron || r.by_me)) {
+      const video = r.media_type === 'video';
       byId.set(r.id, {
         id: r.id,
         kind: 'post',
@@ -76,11 +82,24 @@ export function mergePosts(local: Post[], remote: RemotePost[], opts: { patron?:
         scheduledFor: r.scheduled_at,
         createdAt: r.created_at,
         publications: [],
-        reviewState: 'approved',
+        // Son propre post : publié comme un post normal, avec ses fichiers déjà sur le serveur.
+        // Celui d'un employé : publié par la validation du patron.
+        reviewState: r.by_me ? null : 'approved',
+        plannedOnServer: true,
+        ...(r.by_me
+          ? video
+            ? { videoPath: r.image_url ?? undefined, coverPath: r.image_urls?.[0] ?? null }
+            : { imagePaths: r.image_urls?.length ? r.image_urls : r.image_url ? [r.image_url] : undefined }
+          : {}),
       });
       continue;
     }
     if (mine) {
+      // Retiré du planning sur un autre téléphone : ce téléphone le retire aussi.
+      if (mine.status === 'scheduled' && mine.plannedOnServer && r.status !== 'scheduled' && !FINAL.includes(r.status) && !r.scheduled_at) {
+        byId.set(r.id, { ...mine, status: 'draft', scheduledFor: null });
+        continue;
+      }
       // Un patron a programmé ou publié ailleurs le post d'un employé : ce téléphone le suit.
       if (mine.status === 'scheduled' && mine.reviewState === 'approved' && r.status === 'scheduled' && r.scheduled_at) {
         byId.set(r.id, { ...mine, scheduledFor: r.scheduled_at, imageUri: /^https?:/.test(mine.imageUri) ? r.imageUrl ?? mine.imageUri : mine.imageUri });

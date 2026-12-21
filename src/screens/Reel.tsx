@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { unlockSounds } from '../lib/sfx';
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { BackButton, Body, Button, Notice, PlatformPicker, defaultPlatforms, unconnectedPlatforms, Title } from '../components/ui';
+import { BackButton, Body, Button, Notice, PlatformPicker, PatronNetworksNote, defaultPlatforms, unconnectedPlatforms, Title } from '../components/ui';
 import { CheckIcon, PencilIcon, RefreshIcon, SendIcon, SparkIcon } from '../components/icons';
 import { MusicChooser } from '../components/MusicPicker';
 import { MakingVideo, MusicLine, OverlayEditor, OverlayStage, OverlayStatus, OverlayTools, useOverlayText } from '../components/TextOverlay';
@@ -10,7 +10,7 @@ import { colors, fonts, radius } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { isBackendConfigured } from '../lib/config';
 import {
-  AiLimitError, ensureSession, exampleCaption, FriendlyError, generatePost, metaConfigured, NotConfiguredError, publishReel, publishStory,
+  AiLimitError, ensureSession, exampleCaption, FriendlyError, generatePost, metaConfigured, NotConfiguredError, planPost, publishReel, publishStory,
   saveBusinessRemote, submitReel, submitStory, uploadPhoto, uploadVideo,
 } from '../lib/api';
 import { upcomingEvents } from '../lib/events';
@@ -33,7 +33,7 @@ type Video = Extract<Captured, { kind: 'video' }>;
  * `alsoStory` : la même vidéo part aussi en story.
  */
 export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }) {
-  const { business, back, go, upsertPost, connections, saveBusiness, canPublish, refreshTeam, prefs } = useApp();
+  const { business, back, go, upsertPost, connections, isPatron, team, saveBusiness, canPublish, refreshTeam, prefs } = useApp();
   const b = business!;
   const occasion = useMemo(() => upcomingEvents(b, new Date(), 1, b.postalCode)[0] ?? null, [b]);
   const suggested = useMemo(() => suggestTrack(occasion ? [occasion] : []), [occasion]);
@@ -220,9 +220,15 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
     try {
       if (!isBackendConfigured || !(await ensureSession())) throw new NotConfiguredError('serveur');
       const file = await uploadFinal();
+      const scheduledFor = scheduledTime(day, prefs.hour).toISOString();
+      // Gardé aussi sur le serveur : le Reel se retrouve sur un autre téléphone.
+      const plannedOnServer = await planPost({
+        postId: postId.current, caption: caption.trim(), hashtags: tags(), platforms, videoPath: file.path, coverPath: cover.path,
+        idempotencyKey: idempotencyKey.current, scheduledAt: scheduledFor,
+      }).then(() => true, () => false);
       localPosts({
-        status: 'scheduled', publications: [], scheduledFor: scheduledTime(day, prefs.hour).toISOString(),
-        videoPath: file.path, coverPath: cover.path, idempotencyKey: idempotencyKey.current,
+        status: 'scheduled', publications: [], scheduledFor,
+        videoPath: file.path, coverPath: cover.path, idempotencyKey: idempotencyKey.current, plannedOnServer,
       });
       setSending(false);
       setKeeping(false);
@@ -317,7 +323,9 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
         </View>
       )}
 
-      <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={canPublish ? () => go({ name: 'connect' }) : undefined} />
+      {isPatron
+        ? <PlatformPicker value={platforms} onChange={setPlatforms} connections={connections} onConnect={() => go({ name: 'connect' })} />
+        : <PatronNetworksNote connections={connections} patron={team?.ownerFirstName} canPublish={canPublish} />}
       {alsoStory && <Body soft size={15} center>La même vidéo, avec son petit texte, part aussi en story.</Body>}
 
       {error && <Notice tone="red" title="Nous avons besoin de votre attention" text={error} />}

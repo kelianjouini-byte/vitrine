@@ -64,7 +64,7 @@ export const LEGAL = 'Vitrine · Kelian Jouini, entrepreneur individuel · 2245 
 export const CONTACT = 'contact@vitrineappli.fr';
 
 /** Ce que comprend chaque offre (même phrase que l'appli et le site). */
-export const INCLUDED = 'Tout est compris dans chaque offre : employés illimités, 150 textes écrits par l\'IA chaque mois (environ 5 par jour, et vous pouvez toujours écrire vous-même), la publication sur Instagram et Facebook, le planning, les fêtes de votre métier et le bilan du mois.';
+export const INCLUDED = 'Tout est compris dans chaque offre : jusqu\'à 5 employés, 150 textes écrits par l\'IA chaque mois (environ 5 par jour, et vous pouvez toujours écrire vous-même), la publication sur Instagram et Facebook, le planning, les fêtes de votre métier et le bilan du mois.';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const nb = (n: number) => n.toLocaleString('fr-FR');

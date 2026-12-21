@@ -23,14 +23,15 @@ export function ShopSwitcher() {
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`Vous êtes dans la boutique ${shopLabel(business, true)}. Changer de boutique`}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 22, minHeight: 64, backgroundColor: colors.green, opacity: pressed ? 0.9 : 1 })}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 22, minHeight: 64, backgroundColor: colors.green, opacity: pressed ? 0.9 : 1 })}
       >
         <StoreIcon size={26} color={colors.white} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontFamily: fonts.body }}>Vous êtes dans</Text>
-          <Text numberOfLines={1} style={{ color: colors.white, fontWeight: '700', fontSize: 20, fontFamily: fonts.body }}>{business.city || business.businessName}</Text>
+          {/* Le nom de la ville en entier (2 lignes s'il le faut), jamais coupé par « … ». */}
+          <Text numberOfLines={2} style={{ color: colors.white, fontWeight: '700', fontSize: 18, lineHeight: 22, fontFamily: fonts.body }}>{business.city || business.businessName}</Text>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 12 }}>
           <Text style={{ color: colors.white, fontWeight: '700', fontSize: 15, fontFamily: fonts.body }}>Changer</Text>
           <ChevronDownIcon size={16} color={colors.white} />
         </View>

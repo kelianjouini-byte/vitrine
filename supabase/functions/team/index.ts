@@ -6,6 +6,10 @@
 //   - 'submit'      : un employé envoie son post (ou sa story) au patron (+10 points)
 //   - 'points'      : {post_id?} -> mes points, l'objectif de l'équipe, et ce qu'un post m'a rapporté
 //   - 'my_posts'    : un employé : ses envois (à refaire, en attente, publiés), sur tous ses téléphones
+//  Patrons et employés qui publient seuls :
+//   - 'plan'        : {post_id, caption, hashtags, platforms, image_paths | video_path, scheduled_at, idempotency_key}
+//                     -> son propre post programmé pour un jour, gardé sur le serveur (visible sur tous ses téléphones)
+//   - 'unplan'      : {post_id} -> retiré du planning (le post reste dans « Mes posts »)
 //  Patrons seulement :
 //   - 'members'     : l'équipe, avec le code de chaque personne
 //   - 'add'         : {firstName, email, role, shopIds} -> la personne et son code
@@ -13,8 +17,8 @@
 //   - 'new_code'    : {memberId} -> un nouveau code (l'ancien ne marche plus)
 //   - 'remove'      : {memberId} (son accès est supprimé ; ses posts restent dans la boutique)
 //   - 'pending'     : les posts envoyés par les employés, à valider
-//   - 'approve'     : {post_id, caption?} -> publie (texte éventuellement modifié par le patron), aussi un post programmé
-//   - 'schedule'    : {post_id, caption?, scheduled_at} -> programmé pour un jour (+50 points), publié ce jour-là par 'approve'
+//   - 'approve'     : {post_id, caption?, hashtags?} -> publie (texte éventuellement modifié par le patron), aussi un post programmé
+//   - 'schedule'    : {post_id, caption?, hashtags?, scheduled_at} -> programmé pour un jour (+50 points), publié ce jour-là par 'approve'
 //   - 'reject'      : {post_id, note?}
 //   - 'add_shop'    : {businessName, businessType, trade?, city, postalCode} -> la boutique ajoutée (prix mis à jour chez Stripe)
 //   - 'remove_shop' : {shopId}
@@ -39,6 +43,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_MEMBERS = 50;
 const MAX_SHOPS = 30;
 const str = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+/** Hashtags envoyés par l'appli (null : pas envoyés, on garde ceux du post). */
+const readHashtags = (v: unknown): string[] | null =>
+  Array.isArray(v) ? v.map((t) => str(t, 60)).filter(Boolean).map((t) => (t.startsWith('#') ? t : `#${t}`)).slice(0, 30) : null;
+/** Jour choisi pour un post programmé : dans la semaine qui vient. */
+function readScheduledAt(v: unknown): string {
+  const at = new Date(String(v ?? ''));
+  const now = Date.now();
+  if (Number.isNaN(at.getTime()) || at.getTime() < now - 86_400_000 || at.getTime() > now + 9 * 86_400_000) {
+    throw new HttpError(400, 'bad_date', 'Choisissez un jour dans la semaine qui vient.');
+  }
+  return at.toISOString();
+}
 
 Deno.serve(handler(async (req) => {
   const body = await req.json().catch(() => ({}));
@@ -61,6 +77,22 @@ Deno.serve(handler(async (req) => {
     return json({ points: summary, gained, maxPerDay: MAX_SENT_PER_DAY });
   }
   if (action === 'my_posts') return json({ posts: await myPosts(ctx) });
+  if (action === 'plan') {
+    if (!member.canPublish) throw new HttpError(403, 'forbidden', 'Seul un patron peut programmer un post.');
+    return json(await submitPost(ctx, body, readScheduledAt(body.scheduled_at)));
+  }
+  if (action === 'unplan') {
+    if (!member.canPublish) throw new HttpError(403, 'forbidden', 'Seul un patron peut faire cela.');
+    const id = String(body.post_id ?? '');
+    if (!UUID.test(id)) throw new HttpError(400, 'bad_request', 'Post introuvable.');
+    // Seulement un post encore programmé, d'une boutique de ce compte.
+    const { data: post } = await db.from('posts').select('id, created_by').eq('id', id).eq('status', 'scheduled').in('business_id', member.shopIds).maybeSingle();
+    if (!post) return json({ ok: true });
+    // Le sien redevient un brouillon ; celui d'un employé revient dans les posts à valider.
+    const mineToo = post.created_by === userId;
+    await db.from('posts').update({ status: 'awaiting_approval', scheduled_at: null, ...(mineToo ? {} : { review_state: 'pending' }) }).eq('id', post.id);
+    return json({ ok: true });
+  }
 
   requirePatron(member);
 
@@ -143,15 +175,11 @@ Deno.serve(handler(async (req) => {
     if (action === 'schedule') {
       // Programmé pour un jour : rien n'est publié maintenant. Le patron le publie ce jour-là, en un appui.
       if (post.kind === 'story') throw new HttpError(400, 'bad_request', 'Une story se publie le jour même.');
-      const at = new Date(String(body.scheduled_at ?? ''));
-      const now = Date.now();
-      if (Number.isNaN(at.getTime()) || at.getTime() < now - 86_400_000 || at.getTime() > now + 9 * 86_400_000) {
-        throw new HttpError(400, 'bad_date', 'Choisissez un jour dans la semaine qui vient.');
-      }
+      const at = readScheduledAt(body.scheduled_at);
       const caption = str(body.caption, 2000) || post.instagram_caption || '';
       await db.from('posts').update({
-        review_state: 'approved', reviewed_by: userId, status: 'scheduled', scheduled_at: at.toISOString(),
-        instagram_caption: caption, facebook_caption: caption,
+        review_state: 'approved', reviewed_by: userId, status: 'scheduled', scheduled_at: at,
+        instagram_caption: caption, facebook_caption: caption, hashtags: readHashtags(body.hashtags) ?? post.hashtags ?? [],
       }).eq('id', post.id);
       // Programmé compte comme validé : +50 points pour l'employé (une seule fois, même quand il sera publié).
       const points = await publishedPoints(ctx, post);
@@ -174,7 +202,7 @@ Deno.serve(handler(async (req) => {
       ? await publishSavedStory({ db, businessId: post.business_id, postId: post.id, path: post.image_url, kind: post.media_type === 'video' ? 'video' : 'photo', platforms, key })
       : await publishSavedPost({
         db, businessId: post.business_id, postId: post.id, platforms, key, paths: [],
-        caption: str(body.caption, 2000) || post.instagram_caption || '', hashtags: post.hashtags ?? [],
+        caption: str(body.caption, 2000) || post.instagram_caption || '', hashtags: readHashtags(body.hashtags) ?? post.hashtags ?? [],
       });
     const ok = publications.some((p) => p.status === 'published');
     // Rien n'est parti (réseau pas connecté…) : le post reste à valider (ou programmé), le patron pourra réessayer.
@@ -439,12 +467,18 @@ async function submit(ctx: Ctx, body: Record<string, unknown>) {
   return res;
 }
 
-async function submitPost({ db, userId, business, company }: Ctx, body: Record<string, unknown>) {
+/**
+ * Un employé envoie son post au patron. Avec plannedAt : un patron (ou un employé qui publie seul)
+ * programme son propre post pour un jour ; rien n'est publié, il le publie ce jour-là en un appui.
+ */
+async function submitPost({ db, userId, business, company }: Ctx, body: Record<string, unknown>, plannedAt?: string) {
   const platforms = readPlatforms(body.platforms);
   const key = String(body.idempotency_key ?? '');
   if (!platforms.length || key.length < 16) throw new HttpError(400, 'bad_request', 'Choisissez au moins un réseau.');
   await requireAccess(db, company);
-  const base = { business_id: business.id, platforms, idempotency_key: key, review_state: 'pending', review_note: null, submitted_at: new Date().toISOString(), status: 'awaiting_approval' };
+  const base = plannedAt
+    ? { business_id: business.id, platforms, idempotency_key: key, review_state: 'approved', reviewed_by: userId, review_note: null, status: 'scheduled', scheduled_at: plannedAt }
+    : { business_id: business.id, platforms, idempotency_key: key, review_state: 'pending', review_note: null, submitted_at: new Date().toISOString(), status: 'awaiting_approval' };
 
   if (body.kind === 'story') {
     const id = String(body.story_id ?? '');
@@ -460,7 +494,7 @@ async function submitPost({ db, userId, business, company }: Ctx, body: Record<s
 
   const id = String(body.post_id ?? '');
   const caption = str(body.caption, 2000);
-  const hashtags = (Array.isArray(body.hashtags) ? body.hashtags : []).map(String).slice(0, 30);
+  const hashtags = readHashtags(body.hashtags) ?? [];
   if (!UUID.test(id) || !caption) throw new HttpError(400, 'bad_request', 'Post incomplet.');
   const reel = readReelPaths(body, userId);
   const paths = reel ? [] : readImagePaths(body, userId, false);

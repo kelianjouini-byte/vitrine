@@ -256,7 +256,24 @@ export function toBusiness(data: BusinessRow): Business {
     strengths: data.strengths ?? undefined,
     employeeCount: data.employee_count ?? undefined,
     phone: data.phone ?? undefined,
+    // Réglages de la boutique partagés avec l'équipe et les autres téléphones (absents : pas encore choisis).
+    closedDays: Array.isArray(data.closed_days) ? data.closed_days : undefined,
+    holidays: data.holidays ?? undefined,
+    myDates: Array.isArray(data.my_dates) ? data.my_dates : undefined,
   };
+}
+
+/**
+ * Jours de fermeture, réponses aux jours fériés et « Mes dates à moi » : gardés aussi sur le serveur,
+ * pour que les employés et les autres téléphones les voient. Sans la colonne (ancienne base) : rien, sans erreur.
+ */
+export async function saveShopSettingsRemote(b: Business): Promise<void> {
+  if (!supabase || !b.id) return;
+  await supabase.from('businesses').update({
+    closed_days: b.closedDays ?? null,
+    holidays: b.holidays ?? null,
+    my_dates: b.myDates ?? null,
+  }).eq('id', b.id);
 }
 
 /** La boutique principale enregistrée sur le serveur (pour la retrouver sur un nouveau téléphone). */
@@ -271,10 +288,11 @@ export async function fetchBusinessRemote(): Promise<Business | null> {
 
 /** L'historique enregistré sur le serveur (200 derniers posts), avec un lien temporaire vers la 1re photo. */
 export async function fetchRemotePosts(shopId?: string): Promise<RemotePost[]> {
-  if (!supabase || !(await currentUserId())) return [];
+  const uid = await currentUserId();
+  if (!supabase || !uid) return [];
   let query = supabase
     .from('posts')
-    .select('id, status, kind, media_type, instagram_caption, hashtags, platforms, image_url, image_urls, created_at, published_at, scheduled_at, review_state, review_note, post_publications(platform, status, platform_post_url, error_message, published_at)');
+    .select('id, status, kind, media_type, instagram_caption, hashtags, platforms, image_url, image_urls, created_at, created_by, reviewed_by, published_at, scheduled_at, review_state, review_note, post_publications(platform, status, platform_post_url, error_message, published_at)');
   // Plusieurs boutiques : seulement l'historique de la boutique ouverte.
   if (shopId) query = query.eq('business_id', shopId);
   const { data, error } = await query.order('created_at', { ascending: false }).limit(200);
@@ -296,6 +314,9 @@ export async function fetchRemotePosts(shopId?: string): Promise<RemotePost[]> {
     platforms: Array.isArray(r.platforms) ? r.platforms : null,
     review_state: r.review_state ?? null,
     review_note: r.review_note ?? null,
+    // Programmé par ce compte pour lui-même (pas le post d'un employé que le patron a programmé).
+    by_me: r.created_by === uid && r.reviewed_by === uid,
+    image_url: r.image_url ?? null,
     publications: (r.post_publications ?? []) as RemotePost['publications'],
     imageUrl: signed?.[i]?.signedUrl ?? null,
   }));
@@ -823,8 +844,8 @@ export async function pendingPosts(): Promise<PendingPost[]> {
 export type ApprovePoints = PointsSummary & { by: string; gained: number };
 
 /** Le patron valide : le post part sur les réseaux (texte éventuellement modifié). */
-export async function approvePost(postId: string, caption?: string): Promise<{ publications: PublicationResult[]; points: ApprovePoints | null }> {
-  const res = await callFunction<{ publications: PublicationResult[]; points?: ApprovePoints | null }>('team', { action: 'approve', post_id: postId, caption });
+export async function approvePost(postId: string, caption?: string, hashtags?: string[]): Promise<{ publications: PublicationResult[]; points: ApprovePoints | null }> {
+  const res = await callFunction<{ publications: PublicationResult[]; points?: ApprovePoints | null }>('team', { action: 'approve', post_id: postId, caption, hashtags });
   return { publications: res.publications, points: res.points ?? null };
 }
 
@@ -852,9 +873,26 @@ export async function setTeamNote(note: string): Promise<void> {
 }
 
 /** Le patron programme le post d'un employé pour un jour (rien n'est publié maintenant ; +50 points pour l'employé). */
-export async function schedulePendingPost(postId: string, caption: string | undefined, scheduledAt: string): Promise<{ points: ApprovePoints | null; imageUrl: string | null; photoCount: number }> {
-  const res = await callFunction<{ points?: ApprovePoints | null; imageUrl?: string | null; photoCount?: number }>('team', { action: 'schedule', post_id: postId, caption, scheduled_at: scheduledAt });
+export async function schedulePendingPost(postId: string, caption: string | undefined, scheduledAt: string, hashtags?: string[]): Promise<{ points: ApprovePoints | null; imageUrl: string | null; photoCount: number }> {
+  const res = await callFunction<{ points?: ApprovePoints | null; imageUrl?: string | null; photoCount?: number }>('team', { action: 'schedule', post_id: postId, caption, hashtags, scheduled_at: scheduledAt });
   return { points: res.points ?? null, imageUrl: res.imageUrl ?? null, photoCount: res.photoCount ?? 1 };
+}
+
+/**
+ * Son propre post programmé (patron, ou employé qui publie seul) : gardé aussi sur le serveur,
+ * pour le retrouver sur un autre téléphone. Rien n'est publié.
+ */
+export async function planPost(input: Omit<PublishInput, 'postId' | 'imagePaths'> & { postId: string; imagePaths?: string[]; videoPath?: string; coverPath?: string | null; scheduledAt: string }): Promise<void> {
+  await callFunction('team', {
+    action: 'plan', post_id: input.postId, caption: input.caption, hashtags: input.hashtags, platforms: input.platforms,
+    image_paths: input.imagePaths, video_path: input.videoPath, cover_path: input.coverPath ?? undefined,
+    idempotency_key: input.idempotencyKey, scheduled_at: input.scheduledAt,
+  });
+}
+
+/** Retire un post du planning, aussi sur le serveur (il reste dans « Mes posts »). */
+export async function unplanPost(postId: string): Promise<void> {
+  await callFunction('team', { action: 'unplan', post_id: postId });
 }
 
 export async function rejectPost(postId: string, note: string): Promise<void> {
