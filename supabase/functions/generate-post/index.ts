@@ -9,7 +9,7 @@ import { aiSafetyCap, requireMerchant, rateLimit } from '../_shared/db.ts';
 import { generate, PROMPT_VERSION, containsInventedCommercialInfo, writeOverlay } from '../_shared/openai.ts';
 import { readImagePaths } from '../_shared/photos.ts';
 import { arrondissement, fixLocalTags } from '../_shared/post.ts';
-import { findAdWords, toTone, tooFewEmojis } from '../_shared/prompts.ts';
+import { findAdWords, findUnstatedClaims, toTone, tooFewEmojis } from '../_shared/prompts.ts';
 import { aiTextsFor } from '../_shared/aiQuotaServer.ts';
 import { saveAiUsage, type AiCall } from '../_shared/aiUsage.ts';
 import { aiTexts as textsAfter, isOverLimit, limitMessage } from '../_shared/aiQuota.ts';
@@ -133,22 +133,27 @@ Deno.serve(handler(async (req) => {
     // ou mis moins de 2 emojis (Kelian veut 2 à 4 emojis dans chaque post, 22 déc. 2026).
     const textOf = (o: typeof out) => o.instagram_caption + '\n' + o.facebook_caption;
     const fewEmojis = (o: typeof out) => tooFewEmojis(o.instagram_caption) || tooFewEmojis(o.facebook_caption);
+    // Ce que le commerçant a écrit lui-même : seule source autorisée pour AOP, pur beurre, bio, fait maison, origine...
+    const given = [business.specialties, business.strengths, business.description, business.audience, merchantNote, idea?.title, idea?.why].filter(Boolean).join(' ');
+    const claimsOf = (o: typeof out) => findUnstatedClaims(textOf(o) + ' ' + o.hashtags.join(' '), given);
     const invented = containsInventedCommercialInfo(textOf(out), merchantNote);
     const adWords = findAdWords(textOf(out));
     const few = fewEmojis(out);
-    if (invented || adWords.length || few) {
+    const claims = claimsOf(out);
+    if (invented || adWords.length || few || claims.length) {
       const fix = [
         invented ? 'ta proposition précédente mentionnait un prix ou une promotion. Retire toute information commerciale.' : '',
         adWords.length ? `ta proposition précédente utilisait des mots interdits (${adWords.join(', ')}). Réécris sans eux, avec des mots précis et concrets.` : '',
         few ? 'ta proposition précédente n\'avait pas assez d\'emojis. Mets entre 2 et 4 emojis dans CHAQUE texte (Instagram et Facebook), liés à la photo.' : '',
+        claims.length ? `ta proposition précédente affirmait des choses que le commerçant n'a pas dites (${claims.join(', ')}). Retire-les du texte et des hashtags : n'écris que ce qui se voit ou ce qu'il a donné.` : '',
       ].filter(Boolean).join(' Et ');
-      // Seulement des mots « pub » ou des emojis : si le second essai échoue, on garde le premier texte (le commerçant peut le modifier).
+      // Seulement des mots « pub », des emojis ou des affirmations :  si le second essai échoue, on garde le premier texte (le commerçant peut le modifier).
       const second = await generate({ imageUrls, context: context + `\nATTENTION : ${fix}`, avoid, tone }, meter).catch((e) => { if (invented) throw e; return null; });
       if (second) {
         const secondInvented = containsInventedCommercialInfo(textOf(second.out), merchantNote);
         if (invented && secondInvented) throw new HttpError(502, 'ai_failed', "L'IA n'a pas proposé un texte satisfaisant. Réessayez.");
         // On garde le meilleur des deux essais.
-        const score = (o: typeof out) => findAdWords(textOf(o)).length + (fewEmojis(o) ? 1 : 0);
+        const score = (o: typeof out) => findAdWords(textOf(o)).length + (fewEmojis(o) ? 1 : 0) + claimsOf(o).length;
         if (invented || (!secondInvented && score(second.out) <= score(out))) ({ out, usage } = second);
       }
     }

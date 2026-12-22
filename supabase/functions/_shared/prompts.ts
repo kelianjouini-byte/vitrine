@@ -81,6 +81,9 @@ mais sans jamais oublier les règles ci-dessous, qui passent avant tout.
 - Aucun chiffre inventé, aucun « nouveau », « fait ce matin », « dernières pièces » si ce n'est pas certain.
 - Aucun petit détail inventé non plus : pas de « tout chaud », « encore tiède », « fraîchement moulu », « choisi à la main »,
   ni d'origine (« de nos alpages », « du village ») si le commerçant ne l'a pas dit.
+- Aucun label ni promesse de qualité que le commerçant n'a pas donné : AOP, AOC, IGP, label rouge, pur beurre, bio,
+  fait maison, fermier, local, « de la région », « sélectionné », « irréprochable ». Même si ça paraît probable,
+  même si la photo le suggère : seulement si c'est écrit dans la carte d'identité ou dans ses idées pour ce post.
 - Rien que la photo ne montre pas et que le commerçant n'a pas dit. Pas de faux avis de clients.
 - Aucun mot « pub » : incontournable, sublime, sublimer, exceptionnel, magique, pépite, n'attendez plus, ne ratez pas, offre exclusive.
 - Aucun mot technique : engagement, story, reel, like, abonnez-vous, lien en bio.
@@ -197,4 +200,38 @@ export function countEmojis(text: string): number {
 /** Kelian veut 2 à 4 emojis dans chaque post (les clients plus âgés les aiment) : true si le texte n'en a pas assez. */
 export function tooFewEmojis(text: string): boolean {
   return countEmojis(text) < 2;
+}
+
+/**
+ * Affirmations qu'on ne peut pas voir sur une photo : label, recette, origine, fraîcheur.
+ * L'IA ne les écrit que si le commerçant les a données (carte d'identité ou idées du post). Kelian, 22 déc. 2026.
+ */
+const CLAIMS: { label: string; re: RegExp }[] = [
+  { label: 'AOP', re: /\bAOP\b/i },
+  { label: 'AOC', re: /\bAOC\b/i },
+  { label: 'IGP', re: /\bIGP\b/i },
+  { label: 'label rouge', re: /\blabel rouge\b/i },
+  { label: 'pur beurre', re: /\bpur beurre\b/i },
+  { label: 'bio', re: /\bbio(logiques?)?\b/i },
+  { label: 'fait maison', re: /\bfaits? maison\b|\bfaites? maison\b|#faitmaison/i },
+  { label: 'fermier', re: /fermi(er|ère|ers|ères)\b/i },
+  { label: 'local', re: /\b(locaux|locales?|local|de (la|notre) région|du coin|de nos alpages|du terroir)\b/i },
+  { label: 'du jour', re: /\b(du jour|ce matin|tout chauds?|toutes? chaudes?|encore ti[èe]des?|fra[îi]chement|sortis? du four|à l'instant)\b/i },
+  { label: 'sélectionné', re: /\bs[ée]lectionn[ée]e?s?\b/i },
+  { label: 'irréprochable', re: /\birr[ée]prochables?\b/i },
+];
+
+/** Ce que le commerçant a donné « dit » aussi le mot voisin : « producteurs locaux » couvre « local », « farines locales »... */
+const CLAIM_GIVEN: Record<string, RegExp> = {
+  local: /\b(locaux|locales?|local|région|regional|régional|du coin|producteurs?|terroir|alpages?)\b/i,
+  'fait maison': /\b(faits? maison|faites? maison|maison|sur place)\b/i,
+  'du jour': /\b(du jour|chaque jour|tous les jours|ce matin|chauds?|four)\b/i,
+};
+
+/**
+ * Affirmations du texte que le commerçant n'a pas données (vide si tout va bien).
+ * `given` = tout ce qu'il a écrit lui-même : produits, points forts, présentation, idées du post.
+ */
+export function findUnstatedClaims(text: string, given: string): string[] {
+  return CLAIMS.filter((c) => c.re.test(text) && !(CLAIM_GIVEN[c.label] ?? c.re).test(given)).map((c) => c.label);
 }

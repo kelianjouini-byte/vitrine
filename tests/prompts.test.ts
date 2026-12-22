@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPostSystemPrompt, countEmojis, DEFAULT_TONE, findAdWords, MAIN_PROMPT, TONE_PROMPTS, tooFewEmojis, toTone } from '../supabase/functions/_shared/prompts.ts';
+import { buildPostSystemPrompt, countEmojis, DEFAULT_TONE, findAdWords, findUnstatedClaims, MAIN_PROMPT, TONE_PROMPTS, tooFewEmojis, toTone } from '../supabase/functions/_shared/prompts.ts';
 
 /** Les 7 tons de l'appli (src/lib/types.ts, Tone). */
 const TONES = ['premium', 'elegant', 'chaleureux', 'dynamique', 'humoristique', 'familial', 'traditionnel'].map((id) => ({ id }));
@@ -67,4 +67,15 @@ test('emojis comptés', () => {
   assert.equal(tooFewEmojis('Une seule 🥖 ici.'), true);
   assert.equal(tooFewEmojis('Deux 🥖 ici 🌾'), false);
   assert.equal(tooFewEmojis('Aucun emoji.'), true);
+});
+
+test('rien d\'inventé : AOP, pur beurre, local... seulement si le commerçant l\'a dit (Kelian, 22 déc. 2026)', () => {
+  assert.deepEqual(findUnstatedClaims('Nos croissants au beurre AOP 🥐', 'Croissants, pains au chocolat'), ['AOP']);
+  assert.deepEqual(findUnstatedClaims('Nos croissants au beurre AOP 🥐', 'Croissants au beurre AOP'), []);
+  assert.deepEqual(findUnstatedClaims('Une pâte pur beurre et des fruits soigneusement sélectionnés', 'Tartes de saison'), ['pur beurre', 'sélectionné']);
+  assert.deepEqual(findUnstatedClaims('Le bœuf vient de la région', 'Viande de la région'), []);
+  assert.deepEqual(findUnstatedClaims('Nos farines locales', 'Producteurs locaux'), []);
+  assert.deepEqual(findUnstatedClaims('#fromagefermier #faitmaison', 'Reblochon'), ['fait maison', 'fermier']);
+  assert.deepEqual(findUnstatedClaims('Une table vous attend', ''), []);
+  assert.deepEqual(findUnstatedClaims('Le mobilier ne bouge pas', ''), []);
 });
