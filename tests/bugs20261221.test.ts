@@ -68,3 +68,16 @@ test("texte avec un mot anglais ou qui commente la photo : refusé, l'IA réécr
   assert.equal(ok('Il manque quelque chose à cette photo : le pain.'), null);
   assert.ok(ok('Nos éclairs au chocolat vous attendent au comptoir. Passez nous voir.'));
 });
+
+test('hashtags : minuscules sauf la ville, pas deux fois le même quartier (22 déc. 2026)', async () => {
+  const { normalizePost, fixLocalTags } = await import('../supabase/functions/_shared/post.ts');
+  const out = normalizePost(JSON.stringify({ instagram_caption: 'Une belle monture dorée 👓 Venez l\'essayer ✨', hashtags: ['#Tours', '#indreEtloire', '#opticien'] }));
+  assert.deepEqual(out?.hashtags, ['#Tours', '#indreetloire', '#opticien']);
+  assert.deepEqual(fixLocalTags(['#Paris', '#paris11', '#paris11e', '#coiffure'], '75011'), ['#Paris', '#paris11', '#coiffure']);
+});
+
+test('pas de point juste après un emoji (22 déc. 2026)', async () => {
+  const { frenchTypography } = await import('../supabase/functions/_shared/post.ts');
+  assert.equal(frenchTypography('Une part 😉. Le fromage 🍕. On vous attend 🍽️.'), 'Une part 😉 Le fromage 🍕 On vous attend 🍽️');
+  assert.equal(frenchTypography('Fin de phrase. Suite'), 'Fin de phrase. Suite');
+});

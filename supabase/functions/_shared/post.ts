@@ -33,6 +33,8 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
  */
 export function frenchTypography(text: string): string {
   return text
+    // « une part 😉. Le fromage » : pas de point juste après un emoji.
+    .replace(/(\p{Extended_Pictographic}\uFE0F?)[ \u00A0]*\.(?=\s|$)/gu, '$1')
     .replace(/[ \u00A0\u202F]*([!?;])/g, (m, p, i, all) => (/[!?;]/.test(all[i - 1] ?? '') || /\s/.test(all[i - 1] ?? '') || i === 0 ? m : `\u202F${p}`))
     .replace(/(\S)[ \u00A0]*:(?=\s|$)/g, (m, c) => (/\d/.test(c) ? m : `${c}\u00A0:`))
     .replace(/«[ \u00A0]*/g, '«\u00A0')
@@ -81,6 +83,10 @@ export function fixLocalTags(tags: string[], postalCode: string | null | undefin
     const m = /^(paris|marseille|lyon)?(\d{1,2})(e|eme|er)?$/.exec(v);
     if (!m) return true;
     return !!arr && Number(m[2]) === arr.n && (!m[1] || m[1] === arr.city.toLowerCase());
+  }).filter((t, i, all) => {
+    // « #paris11 » et « #paris11e » ensemble : on garde le premier.
+    const key = (x: string) => x.slice(1).toLowerCase().replace(/(\d{1,2})(e|eme|er)$/, '$1');
+    return all.findIndex((x) => key(x) === key(t)) === i;
   });
 }
 
@@ -105,6 +111,8 @@ export function normalizePost(content: string): AiOutput | null {
   const rawTags = Array.isArray(raw.hashtags) ? raw.hashtags.map(String) : str(raw.hashtags).split(/[\s,]+/);
   const hashtags = [...new Set(rawTags.map((h) => h.trim().replace(/\s+/g, '')).filter((h) => h.replace('#', '').length > 1).map((h) => (h.startsWith('#') ? h : `#${h}`)))]
     .filter((h) => !ENGLISH_TAGS.has(h.slice(1).toLowerCase()))
+    // Tout en minuscules sauf la ville : « #indreEtloire » devient « #indreetloire » (« #AixenProvence » reste tel quel).
+    .map((h) => (/^#\p{Ll}/u.test(h) ? h.toLocaleLowerCase('fr-FR') : h))
     .slice(0, 8);
   return {
     photo_description: str(raw.photo_description),

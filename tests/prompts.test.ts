@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPostSystemPrompt, DEFAULT_TONE, findAdWords, MAIN_PROMPT, TONE_PROMPTS, toTone } from '../supabase/functions/_shared/prompts.ts';
+import { buildPostSystemPrompt, countEmojis, DEFAULT_TONE, findAdWords, MAIN_PROMPT, TONE_PROMPTS, tooFewEmojis, toTone } from '../supabase/functions/_shared/prompts.ts';
 
 /** Les 7 tons de l'appli (src/lib/types.ts, Tone). */
 const TONES = ['premium', 'elegant', 'chaleureux', 'dynamique', 'humoristique', 'familial', 'traditionnel'].map((id) => ({ id }));
@@ -18,13 +18,14 @@ test('la consigne = principale + le ton choisi seulement + format JSON', () => {
   assert.ok(p.includes('JSON'));
 });
 
-test('ton inconnu ou absent = Premium', () => {
-  assert.equal(DEFAULT_TONE, 'premium');
-  assert.equal(toTone(undefined), 'premium');
-  assert.equal(toTone('nimporte'), 'premium');
-  assert.equal(toTone('constructor'), 'premium');
+test('ton inconnu ou absent = Chaleureux (choix de Kelian, 22 déc. 2026)', () => {
+  assert.equal(DEFAULT_TONE, 'chaleureux');
+  assert.equal(toTone(undefined), 'chaleureux');
+  assert.equal(toTone('nimporte'), 'chaleureux');
+  assert.equal(toTone('constructor'), 'chaleureux');
   assert.equal(toTone('familial'), 'familial');
-  assert.ok(buildPostSystemPrompt(null).includes('TON : PREMIUM.'));
+  assert.equal(toTone('premium'), 'premium');
+  assert.ok(buildPostSystemPrompt(null).includes('TON : CHALEUREUX.'));
 });
 
 test('l\'humour reste une seule touche légère', () => {
@@ -38,4 +39,32 @@ test('mots « pub » repérés', () => {
   assert.deepEqual(findAdWords('Un rose poudré, des pétales qui s\'ouvrent lentement. Venez les voir de près.'), []);
   // « découvrir » au milieu d'une phrase reste permis
   assert.deepEqual(findAdWords('Un vin à découvrir sur place.'), []);
+});
+
+test('« sublimer » et ses variantes sont repérés', () => {
+  assert.deepEqual(findAdWords('Le geste artisanal pour sublimer chaque bouchée.'), ['sublimer']);
+  assert.deepEqual(findAdWords('Une tarte sublimée par les fruits.'), ['sublimée']);
+});
+
+test('chaque ton demande 2 à 4 emojis (Kelian, 22 déc. 2026)', () => {
+  for (const [id, p] of Object.entries(TONE_PROMPTS)) {
+    assert.doesNotMatch(p, /0 à 1 emoji|1 à 2 emojis/, id);
+    assert.match(p, /[234] (à 4 )?emojis/, id);
+  }
+  assert.match(MAIN_PROMPT, /TOUJOURS entre 2 et 4/);
+});
+
+test('l\'invitation à venir varie et s\'adapte au métier', () => {
+  assert.match(MAIN_PROMPT, /Venez goûter/);
+  assert.match(MAIN_PROMPT, /N'hésitez pas à passer/);
+  assert.match(MAIN_PROMPT, /jamais « en boutique » pour un lieu où l'on s'installe/);
+  assert.doesNotMatch(MAIN_PROMPT, /Poussez la porte, on vous conseille avec plaisir/);
+});
+
+test('emojis comptés', () => {
+  assert.equal(countEmojis('Nos croissants 🥐 sont prêts. On vous attend ☀️'), 2);
+  assert.equal(countEmojis('Un bon bain 🧔🏻‍♂️'), 1);
+  assert.equal(tooFewEmojis('Une seule 🥖 ici.'), true);
+  assert.equal(tooFewEmojis('Deux 🥖 ici 🌾'), false);
+  assert.equal(tooFewEmojis('Aucun emoji.'), true);
 });

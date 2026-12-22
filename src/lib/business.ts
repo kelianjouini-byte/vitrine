@@ -1,8 +1,8 @@
 import type { Business, Tone } from './types';
 import { tradeById } from './trades';
 
-/** Les 7 tons. Premium est le ton par défaut (choix de Kelian, 3 nov. 2026). */
-export const DEFAULT_TONE: Tone = 'premium';
+/** Les 7 tons. Chaleureux est le ton par défaut des nouvelles boutiques (choix de Kelian, 22 déc. 2026). */
+export const DEFAULT_TONE: Tone = 'chaleureux';
 
 export const TONES: { id: Tone; label: string }[] = [
   { id: 'premium', label: 'Premium' },

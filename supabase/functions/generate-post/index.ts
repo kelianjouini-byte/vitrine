@@ -9,7 +9,7 @@ import { aiSafetyCap, requireMerchant, rateLimit } from '../_shared/db.ts';
 import { generate, PROMPT_VERSION, containsInventedCommercialInfo, writeOverlay } from '../_shared/openai.ts';
 import { readImagePaths } from '../_shared/photos.ts';
 import { arrondissement, fixLocalTags } from '../_shared/post.ts';
-import { findAdWords, toTone } from '../_shared/prompts.ts';
+import { findAdWords, toTone, tooFewEmojis } from '../_shared/prompts.ts';
 import { aiTextsFor } from '../_shared/aiQuotaServer.ts';
 import { saveAiUsage, type AiCall } from '../_shared/aiUsage.ts';
 import { aiTexts as textsAfter, isOverLimit, limitMessage } from '../_shared/aiQuota.ts';
@@ -97,7 +97,8 @@ Deno.serve(handler(async (req) => {
 
   // Personnalisation progressive : on évite de répéter les derniers textes.
   const { data: recent } = await db.from('posts').select('instagram_caption').eq('business_id', business.id).not('instagram_caption', 'is', null).order('created_at', { ascending: false }).limit(5);
-  const avoid = (recent ?? []).map((r) => String(r.instagram_caption).slice(0, 140));
+  // Le début ET la fin de chaque texte : l'invitation à venir (la fin) doit changer d'un post à l'autre.
+  const avoid = (recent ?? []).map((r) => recentCaption(String(r.instagram_caption)));
 
   // Paris, Marseille, Lyon : l'arrondissement exact, pour des hashtags de quartier justes.
   const district = arrondissement(business.postal_code);
@@ -128,22 +129,27 @@ Deno.serve(handler(async (req) => {
   const meter: AiCall[] = [];
   try {
     let { out, usage } = await generate({ imageUrls, context, avoid, tone }, meter);
-    // Contrôle du contenu : une seconde tentative si l'IA a inventé un prix / une promo, ou utilisé des mots « pub ».
+    // Contrôle du contenu : une seconde tentative si l'IA a inventé un prix / une promo, utilisé des mots « pub »,
+    // ou mis moins de 2 emojis (Kelian veut 2 à 4 emojis dans chaque post, 22 déc. 2026).
     const textOf = (o: typeof out) => o.instagram_caption + '\n' + o.facebook_caption;
+    const fewEmojis = (o: typeof out) => tooFewEmojis(o.instagram_caption) || tooFewEmojis(o.facebook_caption);
     const invented = containsInventedCommercialInfo(textOf(out), merchantNote);
     const adWords = findAdWords(textOf(out));
-    if (invented || adWords.length) {
+    const few = fewEmojis(out);
+    if (invented || adWords.length || few) {
       const fix = [
         invented ? 'ta proposition précédente mentionnait un prix ou une promotion. Retire toute information commerciale.' : '',
         adWords.length ? `ta proposition précédente utilisait des mots interdits (${adWords.join(', ')}). Réécris sans eux, avec des mots précis et concrets.` : '',
+        few ? 'ta proposition précédente n\'avait pas assez d\'emojis. Mets entre 2 et 4 emojis dans CHAQUE texte (Instagram et Facebook), liés à la photo.' : '',
       ].filter(Boolean).join(' Et ');
-      // Seulement des mots « pub » : si le second essai échoue, on garde le premier texte (le commerçant peut le modifier).
+      // Seulement des mots « pub » ou des emojis : si le second essai échoue, on garde le premier texte (le commerçant peut le modifier).
       const second = await generate({ imageUrls, context: context + `\nATTENTION : ${fix}`, avoid, tone }, meter).catch((e) => { if (invented) throw e; return null; });
       if (second) {
         const secondInvented = containsInventedCommercialInfo(textOf(second.out), merchantNote);
         if (invented && secondInvented) throw new HttpError(502, 'ai_failed', "L'IA n'a pas proposé un texte satisfaisant. Réessayez.");
         // On garde le meilleur des deux essais.
-        if (invented || (!secondInvented && findAdWords(textOf(second.out)).length <= adWords.length)) ({ out, usage } = second);
+        const score = (o: typeof out) => findAdWords(textOf(o)).length + (fewEmojis(o) ? 1 : 0);
+        if (invented || (!secondInvented && score(second.out) <= score(out))) ({ out, usage } = second);
       }
     }
     await db.from('ai_generations').insert({ business_id: business.id, post_id: postId, prompt_version: PROMPT_VERSION, input_data: inputData, output_data: out, tokens_in: usage?.prompt_tokens, tokens_out: usage?.completion_tokens });
@@ -168,3 +174,9 @@ Deno.serve(handler(async (req) => {
     await saveAiUsage(db, { businessId: business.id, userId, feature: 'post' }, meter);
   }
 }));
+
+/** Un texte déjà publié, résumé pour l'IA : son début et sa fin (là où est l'invitation à venir). */
+function recentCaption(caption: string): string {
+  const t = caption.replace(/\s+/g, ' ').trim();
+  return t.length <= 220 ? t : `${t.slice(0, 120)} … ${t.slice(-90)}`;
+}
