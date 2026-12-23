@@ -10,7 +10,7 @@ import { OVERLAY_SYSTEM_PROMPT, parseOverlay, type OverlayOutput } from './overl
 import { usageFromGemini, usageFromOpenAI, type AiCall } from './aiCost.ts';
 export type { AiOutput } from './post.ts';
 
-export const PROMPT_VERSION = 'v2-2026-11';
+export const PROMPT_VERSION = 'v3-2026-12';
 
 const SCHEMA = {
   name: 'vitrine_post',
@@ -201,7 +201,7 @@ export async function generate(input: { imageUrls: string[]; context: string; av
   const responseFormat = jsonMode === 'object' ? { type: 'json_object' } : { type: 'json_schema', json_schema: SCHEMA };
   // On envoie les photos en « data URI » : tous les fournisseurs l'acceptent (certains refusent les liens).
   const dataUris = await Promise.all(input.imageUrls.map(toDataUri));
-  const avoid = input.avoid.length ? `\nTextes déjà publiés récemment (ne pas répéter les mêmes tournures) :\n- ${input.avoid.join('\n- ')}` : '';
+  const avoid = input.avoid.length ? `\nTextes déjà publiés récemment (ne pas répéter les mêmes tournures, ni la même invitation à venir à la fin) :\n- ${input.avoid.join('\n- ')}` : '';
   const { content, usage } = await chatCompletion([
     { role: 'system', content: buildPostSystemPrompt(input.tone) },
     {

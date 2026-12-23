@@ -1,6 +1,7 @@
 // Assistant d'idées de posts : consignes pour l'IA + lecture de sa réponse.
 // Fichier pur (aucune dépendance Deno) : testé avec node --test.
 import { containsInventedFacts } from './guard.ts';
+import { findAdWords } from './prompts.ts';
 
 export const IDEAS_PROMPT_VERSION = 'ideas-v1-2026-11';
 
@@ -43,6 +44,7 @@ Règles absolues :
 - N'invente JAMAIS de prix, promotion, réduction, horaire, disponibilité ou stock.
 - Ne cite un produit précis que s'il fait partie de ses produits ou qu'il est typique de son métier.
 - Écris en français simple, chaleureux, sans jargon (pas de « engagement », « reach », « story », « hashtag »).
+- Aucun mot « pub » : incontournable, sublime, sublimer, exceptionnel, magique, pépite.
 - Le titre fait moins de 60 caractères. « photo » dit concrètement quoi photographier (une phrase). « why » explique en une phrase pourquoi c'est le bon moment ou pourquoi les clients vont aimer.
 Réponds uniquement en JSON : {"ideas": [{"title": "...", "photo": "...", "why": "..."}, ...]}`;
 
@@ -95,6 +97,8 @@ export function parseIdeas(content: string, allowed = ''): PostIdea[] {
     const idea = { title: clip(String(r.title ?? ''), 80), photo: clip(String(r.photo ?? ''), 240), why: clip(String(r.why ?? ''), 240) };
     if (idea.title.length < 3 || idea.photo.length < 3) continue;
     if (containsInventedFacts(`${idea.title} ${idea.photo} ${idea.why}`, allowed)) continue;
+    // Mots « pub » (« pépite », « sublimer »...) : idée écartée.
+    if (findAdWords(`${idea.title} ${idea.why}`).length) continue;
     const key = idea.title.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
