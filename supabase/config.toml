@@ -36,6 +36,11 @@ verify_jwt = false
 [functions.trial-emails]
 verify_jwt = false
 
+# Appelée par pg_cron (pas par l'app) toutes les 5 minutes : publie les posts programmés « Il part tout seul ».
+# Vérifie elle-même l'en-tête x-cron-secret.
+[functions.publish-scheduled]
+verify_jwt = false
+
 # Boutons de paiement des e-mails de fin d'essai : ouverts sans être connecté, vérifie elle-même le jeton signé.
 [functions.pay-link]
 verify_jwt = false

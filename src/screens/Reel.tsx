@@ -18,7 +18,7 @@ import { suggestTrack, trackById } from '../lib/music';
 import { hasOverlay } from '../lib/overlay';
 import { videoFrame } from '../lib/media';
 import { scheduledTime, statusAfterPublish } from '../lib/planning';
-import { SchedulePicker } from '../components/SchedulePicker';
+import { SchedulePicker, type ScheduleChoice } from '../components/SchedulePicker';
 import { tradeById } from '../lib/trades';
 import { DEFAULT_TONE, toneLabel } from '../lib/business';
 import { audioContext, musicSupported, prepareVideo, preloadFastVideo } from '../lib/videoMusic';
@@ -211,8 +211,11 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
     go({ name: 'published', postId: postId.current, alsoId: alsoStory ? storyId.current : undefined });
   }
 
-  /** Programmer : le Reel est préparé et gardé sur le serveur ; ce jour-là, Vitrine le rappelle, un appui et il part. */
-  async function scheduleReel(day: string) {
+  /**
+   * Programmer : le Reel est préparé et gardé sur le serveur. Ce jour-là, il part tout seul (choice.auto)
+   * ou Vitrine le rappelle : un appui et il part.
+   */
+  async function scheduleReel(day: string, choice: ScheduleChoice) {
     if (!caption.trim()) return setError('La légende est vide. Écrivez quelques mots ou demandez un autre texte.');
     setError(null);
     audioContext();
@@ -220,14 +223,16 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
     try {
       if (!isBackendConfigured || !(await ensureSession())) throw new NotConfiguredError('serveur');
       const file = await uploadFinal();
-      const scheduledFor = scheduledTime(day, prefs.hour).toISOString();
+      const scheduledFor = scheduledTime(day, choice.hour).toISOString();
       // Gardé aussi sur le serveur : le Reel se retrouve sur un autre téléphone.
-      const plannedOnServer = await planPost({
+      // « Il part tout seul » : le serveur doit l'avoir, sinon on le dit (pas de faux « programmé »).
+      const save = planPost({
         postId: postId.current, caption: caption.trim(), hashtags: tags(), platforms, videoPath: file.path, coverPath: cover.path,
-        idempotencyKey: idempotencyKey.current, scheduledAt: scheduledFor,
-      }).then(() => true, () => false);
+        idempotencyKey: idempotencyKey.current, scheduledAt: scheduledFor, autoPublish: choice.auto,
+      });
+      const plannedOnServer = choice.auto ? await save.then(() => true) : await save.then(() => true, () => false);
       localPosts({
-        status: 'scheduled', publications: [], scheduledFor,
+        status: 'scheduled', publications: [], scheduledFor, autoPublish: choice.auto,
         videoPath: file.path, coverPath: cover.path, idempotencyKey: idempotencyKey.current, plannedOnServer,
       });
       setSending(false);
@@ -333,7 +338,7 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
       {canPublish ? (
         <>
           <Button title={alsoStory ? 'Publier le Reel et la story' : 'Publier le Reel'} disabled={writing || blocked} onPress={publish} style={{ minHeight: 64 }} />
-          {!alsoStory && <SchedulePicker hour={prefs.hour} disabled={writing} onSchedule={scheduleReel} />}
+          {!alsoStory && <SchedulePicker hour={prefs.hour} busy={keeping} disabled={writing} canAuto={isBackendConfigured} onSchedule={scheduleReel} />}
         </>
       ) : (
         <>

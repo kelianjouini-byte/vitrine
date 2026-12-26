@@ -261,6 +261,39 @@ export function scheduledTime(key: string, hour: number, now = new Date()): Date
   return key === dayKey(now) && when < now ? now : when;
 }
 
+/** Les heures proposées quand on programme : le matin (l'heure des rappels, 9 h si elle est l'après-midi), midi, le soir. */
+export function scheduleSlots(prefHour: number): { label: string; hour: number }[] {
+  return [
+    { label: 'Matin', hour: prefHour >= 6 && prefHour < 12 ? prefHour : 9 },
+    { label: 'Midi', hour: 12 },
+    { label: 'Soir', hour: 18 },
+  ];
+}
+
+/** L'heure d'un post programmé, en clair : « 12 h », « 9 h 30 ». */
+export function hourLabel(d: Date): string {
+  return d.getMinutes() ? `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}` : `${d.getHours()} h`;
+}
+
+/**
+ * Le rappel d'un post programmé.
+ * - « Il part tout seul » : un petit mot avant (à l'heure des rappels, ou 1 h avant s'il part plus tôt), rien à faire ;
+ * - « Je le publie moi-même » : à l'heure prévue, « appuyez sur Publier ».
+ */
+export function readyReminder(p: Post, key: string, hour: number, now: Date = new Date()): PlanReminder | null {
+  const at = p.scheduledFor ? new Date(p.scheduledFor) : reminderDate(key, hour);
+  const what = p.mediaType === 'video' ? 'Reel' : 'post';
+  if (p.autoPublish) {
+    const morning = reminderDate(key, hour);
+    const oneHourBefore = new Date(at.getTime() - 3_600_000);
+    const date = morning < oneHourBefore ? morning : oneHourBefore;
+    if (date <= now) return null;
+    return { date, day: key, title: `Votre ${what} part tout seul à ${hourLabel(at)}`, body: 'Rien à faire. Pour le changer ou le publier vous-même, ouvrez Vitrine.' };
+  }
+  if (at <= now) return null;
+  return { date: at, day: key, title: `Votre ${what} du jour est prêt`, body: 'Il ne reste qu\'à appuyer sur « Publier ». Ouvrez Vitrine.' };
+}
+
 export interface PlanReminder {
   date: Date;
   title: string;
@@ -279,12 +312,15 @@ export function planReminders(b: Business, posts: Post[], choices: PlanChoices, 
   const limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
   for (const d of weeks) {
     const date = reminderDate(d.key, hour);
-    if (date <= now || date >= limit) continue;
     const mine = postsOfDay(posts, d.key);
     const ready = mine.find((p) => p.status === 'scheduled');
     if (ready) {
-      out.push({ date, day: d.key, title: 'Votre post du jour est prêt', body: 'Il ne reste qu\'à appuyer sur « Publier ». Ouvrez Vitrine.' });
-    } else if (d.kind !== 'rest' && d.idea && !mine.length) {
+      const r = readyReminder(ready, d.key, hour, now);
+      if (r && r.date < limit) out.push(r);
+      continue;
+    }
+    if (date <= now || date >= limit) continue;
+    if (d.kind !== 'rest' && d.idea && !mine.length) {
       const title = d.announce
         ? (holidayAnswer(b, d.announce) ? `Prévenez vos clients pour le ${holidayName(d.announce)}` : `Le ${holidayName(d.announce)} est férié : êtes-vous ouvert ?`)
         : d.kind === 'both'
@@ -300,7 +336,7 @@ export function planReminders(b: Business, posts: Post[], choices: PlanChoices, 
     if (date <= now) continue;
     // La question passe avant l'idée du jour, mais jamais avant « Votre post est prêt ».
     const same = out.findIndex((r) => dayKey(r.date) === dayKey(date));
-    if (same >= 0 && out[same].title.startsWith('Votre post')) continue;
+    if (same >= 0 && out[same].title.startsWith('Votre ')) continue;
     if (same >= 0) out.splice(same, 1);
     out.push({ date, day: dayKey(h.date), title: `Le ${holidayName(h)} est férié`, body: 'Êtes-vous ouvert ce jour-là ? Dites-le à Vitrine : on prévient vos clients.' });
   }

@@ -5,9 +5,10 @@ import { CheckIcon, PencilIcon, PersonIcon, VideoIcon } from '../components/icon
 import { colors, fonts } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { approvePost, FriendlyError, NotConfiguredError, pendingPosts, rejectPost, schedulePendingPost, type ApprovePoints } from '../lib/api';
-import { SchedulePicker } from '../components/SchedulePicker';
+import { SchedulePicker, type ScheduleChoice } from '../components/SchedulePicker';
 import { dayKey, dayLabel, parseDayKey, scheduledTime } from '../lib/planning';
 import type { Post } from '../lib/types';
+import { isBackendConfigured } from '../lib/config';
 import { PointsScene } from '../components/PointsScene';
 import { unlockSounds } from '../lib/sfx';
 import { deVille, type PendingPost } from '../lib/team';
@@ -135,27 +136,30 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
     }
   }
 
-  /** Programmer : le post attend le jour choisi dans le planning ; ce jour-là, un appui sur « Publier ». */
-  async function schedule(day: string) {
+  /** Programmer : le post attend le jour choisi dans le planning ; ce jour-là, il part tout seul ou en un appui sur « Publier ». */
+  async function schedule(day: string, choice: ScheduleChoice) {
     setBusy('schedule');
     setError(null);
     unlockSounds();
-    const at = scheduledTime(day, prefs.hour).toISOString();
+    const at = scheduledTime(day, choice.hour).toISOString();
     try {
       const text = caption.trim();
-      const res = await schedulePendingPost(post.id, text, at, tags);
+      const res = await schedulePendingPost(post.id, text, at, tags, choice.auto);
       // Boutique ouverte : le post entre tout de suite dans son planning. Une autre boutique le reçoit à son ouverture.
       if (post.shopId === business?.id) {
         const p: Post = {
           id: post.id, kind: 'post', mediaType: post.mediaType, imageUri: res.imageUrl ?? post.mediaUrls[0] ?? '', photoCount: res.photoCount,
           caption: text, hashtags: tags, platforms: post.platforms.length ? post.platforms : ['instagram', 'facebook'],
-          status: 'scheduled', scheduledFor: at, createdAt: post.submittedAt, publications: [], reviewState: 'approved',
+          status: 'scheduled', scheduledFor: at, autoPublish: choice.auto, createdAt: post.submittedAt, publications: [], reviewState: 'approved',
         };
         upsertPost(p);
       }
       const label = dayLabel(parseDayKey(day)).toLowerCase();
-      // Rien ne part tout seul : ce jour-là, Vitrine rappelle et le patron appuie sur « Publier ».
-      onDone({ tone: 'green', title: `Programmé pour ${day === dayKey(new Date()) ? "aujourd'hui" : label}.`, text: `Le post de ${post.by} vous attendra dans le planning${place ? ` de la ${place}` : ''}. Ce jour-là, Vitrine vous le rappelle : un appui sur « Publier » et il part.` }, res.points, day);
+      const title = `Programmé pour ${day === dayKey(new Date()) ? "aujourd'hui" : label} à ${choice.hour} h.`;
+      onDone({ tone: 'green', title, text: choice.auto
+        ? `Le post de ${post.by} partira tout seul${place ? ` sur la ${place}` : ''}. Vous pouvez changer d'avis dans le planning jusqu'à l'heure prévue.`
+        // Ce jour-là, Vitrine rappelle et le patron appuie sur « Publier ».
+        : `Le post de ${post.by} vous attendra dans le planning${place ? ` de la ${place}` : ''}. Ce jour-là, Vitrine vous le rappelle : un appui sur « Publier » et il part.` }, res.points, day);
     } catch (e) {
       setError(e instanceof NotConfiguredError ? "La programmation n'est pas encore activée sur le serveur." : e instanceof FriendlyError ? e.message : "Le post n'a pas pu être programmé. Réessayez.");
     } finally {
@@ -249,7 +253,7 @@ function ReviewCard({ post, onDone }: { post: PendingPost; onDone: (r: { title: 
       ) : (
         <>
           <Button title={place ? `Publier pour la ${place}` : 'Publier'} icon={<CheckIcon size={20} />} loading={busy === 'publish'} disabled={(!caption.trim() && !story) || busy === 'schedule'} onPress={publish} style={{ minHeight: 60 }} />
-          {!story && !editing && <SchedulePicker hour={prefs.hour} busy={busy === 'schedule'} disabled={!caption.trim() || busy === 'publish'} onSchedule={schedule} />}
+          {!story && !editing && <SchedulePicker hour={prefs.hour} canAuto={isBackendConfigured} busy={busy === 'schedule'} disabled={!caption.trim() || busy === 'publish'} onSchedule={schedule} />}
           {!story && !editing && <Button title="Modifier le texte et les hashtags" kind="secondary" icon={<PencilIcon size={18} color={colors.green} />} onPress={() => setEditing(true)} />}
           <Button title="Refuser" kind="danger" onPress={() => setRefusing(true)} />
         </>
