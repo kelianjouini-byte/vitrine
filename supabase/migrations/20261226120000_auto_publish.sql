@@ -26,6 +26,6 @@ select cron.schedule('vitrine-publish-scheduled', '*/5 * * * *', $$
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cron-secret', (select value from public.app_secrets where name = 'publish_scheduled_cron')),
     body := '{}'::jsonb,
-    timeout_milliseconds := 5000)
+    timeout_milliseconds := 150000)
   where exists (select 1 from public.posts where status = 'scheduled' and auto_publish and scheduled_at <= now())
 $$);
