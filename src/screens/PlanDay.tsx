@@ -8,10 +8,11 @@ import { useApp } from '../lib/store';
 import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
 import { HolidayCard } from '../components/HolidayCard';
 import { isBackendConfigured } from '../lib/config';
-import { approvePost, FriendlyError, NotConfiguredError, publishPost, publishReel, submitPost, unplanPost } from '../lib/api';
+import { approvePost, FriendlyError, NotConfiguredError, publishPost, publishReel, setAutoPublish, submitPost, unplanPost } from '../lib/api';
+import { PublishModeChoice } from '../components/SchedulePicker';
 import { unlockSounds } from '../lib/sfx';
 import { notificationsSupported } from '../lib/notifications';
-import { announceDate, buildWeek, dayKey, dayLabel, DAY_NAMES, holidayAnswer, holidayNote, parseDayKey, postsOfDay, statusAfterPublish, weekday, weekStart, type DayKind } from '../lib/planning';
+import { announceDate, buildWeek, dayKey, dayLabel, DAY_NAMES, holidayAnswer, holidayNote, hourLabel, parseDayKey, postsOfDay, statusAfterPublish, weekday, weekStart, type DayKind } from '../lib/planning';
 import { KIND_BADGE } from './Planning';
 import type { Post, PublicationResult } from '../lib/types';
 
@@ -28,12 +29,15 @@ export function PlanDay({ day: key }: { day: string }) {
   const ready = mine.find((p) => p.status === 'scheduled');
   const done = mine.filter((p) => p.status !== 'scheduled');
   const [publishing, setPublishing] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const choice = planChoices[key] ?? {};
   const choose = (kind: DayKind) => setDayChoice(key, { kind: kind === day.advice ? undefined : kind, shift: choice.shift });
   const otherIdea = () => setDayChoice(key, { ...choice, shift: (choice.shift ?? 0) + 1 });
-  const when = `${DAY_NAMES[weekday(date)]} à ${prefs.hour} h`;
+  // L'heure du post programmé (choisie en programmant), sinon celle des rappels.
+  const readyAt = ready?.scheduledFor ? new Date(ready.scheduledFor) : null;
+  const when = `${DAY_NAMES[weekday(date)]} à ${readyAt ? hourLabel(readyAt) : `${prefs.hour} h`}`;
 
   /** Employé : le post préparé part chez le patron, qui le publie. */
   async function sendReady(p: Post) {
@@ -52,6 +56,21 @@ export function PlanDay({ day: key }: { day: string }) {
       setError(e instanceof NotConfiguredError ? "L'envoi au patron n'est pas encore activé sur le serveur." : e instanceof FriendlyError ? e.message : "Le post n'a pas pu être envoyé. Réessayez.");
     } finally {
       setPublishing(false);
+    }
+  }
+
+  /** Changer d'avis : « Il part tout seul » ou « Je le publie moi-même », jusqu'à l'heure prévue. */
+  async function switchMode(p: Post, auto: boolean) {
+    if (!!p.autoPublish === auto) return;
+    setSwitching(true);
+    setError(null);
+    try {
+      await setAutoPublish(p.id, auto);
+      upsertPost({ ...p, autoPublish: auto, autoError: null });
+    } catch (e) {
+      setError(e instanceof FriendlyError ? e.message : "Le changement n'a pas pu être enregistré. Vérifiez votre connexion et réessayez.");
+    } finally {
+      setSwitching(false);
     }
   }
 
@@ -74,6 +93,12 @@ export function PlanDay({ day: key }: { day: string }) {
         publications = await publishPost({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, imagePaths: p.imagePaths, idempotencyKey: key });
       }
     } catch (e) {
+      // Déjà en train de partir tout seul : on ne le renvoie pas, on ne dit pas « raté ».
+      if (e instanceof FriendlyError && /déjà en cours/.test(e.message)) {
+        setPublishing(false);
+        setError('Il est déjà en train de partir. Revenez dans quelques minutes.');
+        return;
+      }
       const notConfigured = e instanceof NotConfiguredError;
       publications = p.platforms.map((platform) => ({
         platform,
@@ -95,7 +120,7 @@ export function PlanDay({ day: key }: { day: string }) {
   }
 
   const unplan = (p: Post) => {
-    upsertPost({ ...p, status: 'draft', scheduledFor: null });
+    upsertPost({ ...p, status: 'draft', scheduledFor: null, autoPublish: false, autoError: null });
     // Retiré aussi sur le serveur : il ne revient pas sur un autre téléphone.
     if (canPublish && (p.plannedOnServer || p.reviewState === 'approved')) unplanPost(p.id).catch(() => {});
   };
@@ -150,6 +175,11 @@ export function PlanDay({ day: key }: { day: string }) {
 
   // Un post est déjà préparé pour ce jour.
   const notConnected = !!ready && canPublish && unconnectedPlatforms(ready.platforms, connections).length > 0;
+  // Le choix « tout seul / moi-même » se change tant que l'heure n'est pas passée (post rangé sur le serveur).
+  const canSwitch = !!ready && canPublish && isBackendConfigured && (!!ready.plannedOnServer || ready.reviewState === 'approved') && ready.kind !== 'story';
+  const beforeTime = !!readyAt && readyAt.getTime() > Date.now() + 60_000;
+  // « Tout seul » et l'heure est arrivée : le serveur s'en occupe (toutes les 5 minutes).
+  const leaving = !!ready?.autoPublish && !beforeTime;
   if (ready) {
     return (
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}>
@@ -158,7 +188,7 @@ export function PlanDay({ day: key }: { day: string }) {
         <Card style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Badge text={reel ? 'Reel' : 'Post'} tone="green" />
-            <Badge text="Programmé" tone="green" />
+            <Badge text={ready.autoError ? 'Pas parti' : ready.autoPublish ? `Part tout seul à ${readyAt ? hourLabel(readyAt) : `${prefs.hour} h`}` : 'Programmé'} tone={ready.autoError ? 'orange' : 'green'} />
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <PostThumb post={ready} width={96} height={120} />
@@ -168,7 +198,19 @@ export function PlanDay({ day: key }: { day: string }) {
             </View>
           </View>
         </Card>
-        {!(isToday && notConnected) && <Card style={{ gap: 10 }}>{honest}</Card>}
+        {ready.autoError && (
+          <Notice tone="orange" title={`${reel ? "Votre Reel n'est pas parti" : "Votre post n'est pas parti"} tout seul`}
+            text={`${ready.autoError} Il vous attend ici : appuyez sur « ${canPublish ? 'Publier maintenant' : 'Envoyer au patron'} ».`} />
+        )}
+        {leaving ? (
+          <Notice tone="green" title="Il est en train de partir" text="Vitrine le publie sur Instagram et Facebook. Revenez dans quelques minutes : il sera dans « Mes posts »." />
+        ) : ready.autoError ? null : canSwitch && beforeTime && !notConnected ? (
+          <Card style={{ gap: 10 }}>
+            <Body style={{ fontWeight: '700' }}>Comment le publier ?</Body>
+            <PublishModeChoice value={!!ready.autoPublish} onChange={(auto) => switchMode(ready, auto)} hourText={when} disabled={switching || publishing} />
+            <Body soft size={14}>Vous pouvez changer d'avis jusqu'à l'heure prévue.</Body>
+          </Card>
+        ) : !(isToday && notConnected) && <Card style={{ gap: 10 }}>{honest}</Card>}
         {error && <Notice tone="orange" title="Pas encore possible" text={error} />}
         {notConnected ? (
           <>
@@ -179,9 +221,9 @@ export function PlanDay({ day: key }: { day: string }) {
               : <Body soft size={15} center>{`C'est ${team?.ownerFirstName || 'votre patron'} qui connecte Instagram et Facebook.`}</Body>}
           </>
         ) : (
-          <Button title={canPublish ? 'Publier maintenant' : 'Envoyer au patron'} onPress={() => publishReady(ready)} loading={publishing} style={{ minHeight: 64 }} />
+          !leaving && <Button title={canPublish ? 'Publier maintenant' : 'Envoyer au patron'} kind={ready.autoPublish && !ready.autoError ? 'secondary' : 'primary'} onPress={() => publishReady(ready)} loading={publishing} disabled={switching} style={{ minHeight: 64 }} />
         )}
-        <Button title="Retirer du planning" kind="ghost" onPress={() => unplan(ready)} disabled={publishing} />
+        {!leaving && <Button title="Retirer du planning" kind="ghost" onPress={() => unplan(ready)} disabled={publishing || switching} />}
         <Body soft size={15} center>Le post retiré reste dans « Mes posts ».</Body>
         {day.kind === 'both' && !storyDone && (
           <>
@@ -268,7 +310,9 @@ export function PlanDay({ day: key }: { day: string }) {
             <Button title="Une autre idée" kind="secondary" icon={<RefreshIcon size={18} color={colors.green} />} onPress={otherIdea} />
           )}
           {hasPost && !isToday && (
-            <Body soft size={15}>Vous prenez la photo, l'IA écrit le texte, et le post est rangé dans ce jour. Le jour venu, il ne reste qu'à appuyer sur « Publier ».</Body>
+            <Body soft size={15}>{canPublish && isBackendConfigured
+              ? "Vous prenez la photo, l'IA écrit le texte, et le post est rangé dans ce jour. Le jour venu, il part tout seul ou en un appui : c'est vous qui choisissez."
+              : "Vous prenez la photo, l'IA écrit le texte, et le post est rangé dans ce jour. Le jour venu, il ne reste qu'à appuyer sur « Publier »."}</Body>
           )}
         </>
       )}
