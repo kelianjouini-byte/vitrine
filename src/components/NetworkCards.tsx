@@ -12,6 +12,7 @@ import type { Platform } from '../lib/types';
 import { takeMetaReturn } from '../lib/metaReturn';
 import { deVille } from '../lib/team';
 import { MetaTutorial } from './MetaTutorial';
+import { InstagramHelp } from './InstagramHelp';
 
 /**
  * Connexion Instagram / Facebook via l'OAuth officiel de Meta.
@@ -35,7 +36,7 @@ function failureText(url: string, here: string): string {
   const reason = /[?&]reason=([^&#]+)/.exec(url)?.[1];
   if (reason === 'page_used') return `Sur Facebook, il faut cocher la Page de ${here}. Touchez « Réessayer » : la petite vidéo vous montre où.`;
   if (reason === 'no_page') return "Aucune Page Facebook n'a été trouvée. Créez une Page pour votre boutique, puis réessayez.";
-  if (reason === 'no_instagram') return "Facebook est connecté, mais votre Instagram n'est pas encore relié à votre Page. Passez Instagram en compte professionnel, reliez-le à la Page, puis réessayez.";
+  if (reason === 'no_instagram') return "Facebook est connecté, mais votre Instagram n'est pas encore relié à votre Page.";
   if (reason === 'expired') return 'La connexion a pris trop de temps. Réessayez.';
   if (reason === 'access_denied' || reason === 'denied') return "Vous n'avez pas donné l'autorisation. Vous pouvez réessayer quand vous voulez.";
   return 'Vérifiez que votre Instagram est un compte professionnel relié à votre Page Facebook, puis réessayez.';
@@ -65,12 +66,14 @@ export function NetworkCards({ onDone, onAvailability }: { onDone?: () => void; 
   const [busy, setBusy] = useState(false);
   // null = on demande au serveur ; false = pas encore branché (« Bientôt disponible »).
   const [ready, setReady] = useState<boolean | null>(isBackendConfigured ? null : false);
-  const [message, setMessage] = useState<{ tone: 'orange' | 'red' | 'green'; title: string; text?: string; retry?: boolean } | null>(null);
+  const [message, setMessage] = useState<{ tone: 'orange' | 'red' | 'green'; title: string; text?: string; retry?: boolean; help?: boolean } | null>(null);
   // Le compte gère plusieurs Pages : le commerçant choisit celle de sa boutique.
   const [choices, setChoices] = useState<MetaPageChoice[] | null>(null);
   const [choosing, setChoosing] = useState<string | null>(null);
   // Mini vidéo montrée avant la page Facebook : quel bouton toucher sur chaque écran.
   const [tutorial, setTutorial] = useState(false);
+  // Aide pas à pas : Instagram professionnel + Page Facebook + les deux reliés.
+  const [help, setHelp] = useState(false);
 
   useEffect(() => {
     if (!isBackendConfigured) return;
@@ -127,7 +130,7 @@ export function NetworkCards({ onDone, onAvailability }: { onDone?: () => void; 
       await refreshConnections();
       setChoices(null);
       if (hasIg) setConfirm(true);
-      else setMessage({ tone: 'orange', title: 'Facebook est connecté', text: "Cette Page n'a pas d'Instagram relié. Passez Instagram en compte professionnel, reliez-le à la Page, puis reconnectez." });
+      else setMessage({ tone: 'orange', title: 'Facebook est connecté', text: "Cette Page n'a pas encore d'Instagram relié.", help: true });
     } catch (e) {
       // Page déjà prise par une autre boutique : on laisse la liste ouverte pour en choisir une autre.
       if (!(e instanceof FriendlyError && /déjà celle/.test(e.message))) setChoices(null);
@@ -179,6 +182,8 @@ export function NetworkCards({ onDone, onAvailability }: { onDone?: () => void; 
     title: usedBy ? `Cette Page est déjà celle de votre boutique ${deVille(usedBy)}` : "La connexion n'a pas abouti",
     text: failureText(failure, here),
     retry: true,
+    // Pas d'Instagram relié, pas de Page, ou raison inconnue : l'aide pas à pas explique quoi faire.
+    help: !usedBy && !/[?&]reason=(expired|access_denied|denied)/.test(failure),
   } : null);
 
   const allConnected = ['instagram', 'facebook'].every((p) => connections.find((c) => c.platform === p)?.status === 'connected');
@@ -223,10 +228,14 @@ export function NetworkCards({ onDone, onAvailability }: { onDone?: () => void; 
         // Déjà connecté : sert à accepter de nouvelles autorisations ou à changer de Page.
         <Button title="Reconnecter" kind="ghost" onPress={() => setTutorial(true)} loading={busy} />
       )}
-      {shown && <Notice {...shown} />}
+      {shown && <Notice tone={shown.tone} title={shown.title} text={shown.text} />}
+      {shown?.help && <Button title={"Comment faire\u00A0? (3 étapes)"} kind="secondary" onPress={() => setHelp(true)} />}
       {shown?.retry && <Button title="Réessayer" onPress={() => setTutorial(true)} />}
       <MetaTutorial visible={tutorial} hint={many ? hint : undefined} onClose={() => setTutorial(false)} onGo={() => { setTutorial(false); connect(); }} />
-      <Body soft size={13}>Instagram doit être un compte professionnel relié à votre Page Facebook.</Body>
+      {!allConnected && ready !== false && !shown?.help && (
+        <Button title={"Mon Instagram est-il prêt\u00A0?"} kind="ghost" onPress={() => setHelp(true)} />
+      )}
+      <InstagramHelp visible={help} onClose={() => setHelp(false)} onDone={ready === false ? undefined : () => { setHelp(false); setTutorial(true); }} />
     </View>
   );
 }
