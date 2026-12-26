@@ -264,9 +264,9 @@ export function scheduledTime(key: string, hour: number, now = new Date()): Date
 /** Les heures proposées quand on programme : le matin (l'heure des rappels, 9 h si elle est l'après-midi), midi, le soir. */
 export function scheduleSlots(prefHour: number): { label: string; hour: number }[] {
   return [
-    { label: 'Le matin', hour: prefHour >= 6 && prefHour < 12 ? prefHour : 9 },
-    { label: 'À midi', hour: 12 },
-    { label: 'Le soir', hour: 18 },
+    { label: 'Matin', hour: prefHour >= 6 && prefHour < 12 ? prefHour : 9 },
+    { label: 'Midi', hour: 12 },
+    { label: 'Soir', hour: 18 },
   ];
 }
 

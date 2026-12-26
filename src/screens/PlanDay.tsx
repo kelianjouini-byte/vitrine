@@ -188,27 +188,27 @@ export function PlanDay({ day: key }: { day: string }) {
         <Card style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Badge text={reel ? 'Reel' : 'Post'} tone="green" />
-            <Badge text={ready.autoError ? 'Pas parti' : ready.autoPublish ? `Part tout seul à ${readyAt ? hourLabel(readyAt) : `${prefs.hour} h`}` : 'Programmé'} tone={ready.autoError ? 'orange' : 'green'} />
+            <Badge text={ready.autoError ? 'Pas parti' : ready.autoPublish ? 'Part tout seul' : 'Programmé'} tone={ready.autoError ? 'orange' : 'green'} />
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <PostThumb post={ready} width={96} height={120} />
             <View style={{ flex: 1, gap: 6 }}>
-              <Body size={15}>{ready.caption.length > 180 ? `${ready.caption.slice(0, 180)}...` : ready.caption}</Body>
-              <Body size={15} style={{ color: '#2F5FA8' }}>{ready.hashtags.join(' ')}</Body>
+              <Body size={15}>{ready.caption.length > 100 ? `${ready.caption.slice(0, 100).trim()}...` : ready.caption}</Body>
             </View>
           </View>
         </Card>
         {ready.autoError && (
-          <Notice tone="orange" title={`${reel ? "Votre Reel n'est pas parti" : "Votre post n'est pas parti"} tout seul`}
-            text={`${ready.autoError} Il vous attend ici : appuyez sur « ${canPublish ? 'Publier maintenant' : 'Envoyer au patron'} ».`} />
+          <Notice tone="orange" title={reel ? "Votre Reel n'est pas parti" : "Votre post n'est pas parti"} text={ready.autoError} />
         )}
         {leaving ? (
-          <Notice tone="green" title="Il est en train de partir" text="Vitrine le publie sur Instagram et Facebook. Revenez dans quelques minutes : il sera dans « Mes posts »." />
+          <Notice tone="green" title="Il est en train de partir" text="Revenez dans quelques minutes." />
         ) : ready.autoError ? null : canSwitch && beforeTime && !notConnected ? (
-          <Card style={{ gap: 10 }}>
-            <Body style={{ fontWeight: '700' }}>Comment le publier ?</Body>
-            <PublishModeChoice value={!!ready.autoPublish} onChange={(auto) => switchMode(ready, auto)} hourText={when} disabled={switching || publishing} />
-            <Body soft size={14}>Vous pouvez changer d'avis jusqu'à l'heure prévue.</Body>
+          <Card style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <ClockIcon size={20} color={colors.green} />
+              <Body style={{ fontWeight: '700' }}>{when}</Body>
+            </View>
+            <PublishModeChoice value={!!ready.autoPublish} onChange={(auto) => switchMode(ready, auto)} disabled={switching || publishing} />
           </Card>
         ) : !(isToday && notConnected) && <Card style={{ gap: 10 }}>{honest}</Card>}
         {error && <Notice tone="orange" title="Pas encore possible" text={error} />}
