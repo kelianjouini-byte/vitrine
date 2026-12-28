@@ -20,7 +20,7 @@ const STEPS: Step[] = [
     icon: <InstagramIcon color="#C13584" size={40} />,
     tint: '#FCE8F1',
     where: 'Dans Instagram, touchez :',
-    path: ['Votre photo, en bas à droite', 'Les 3 traits, en haut à droite', 'Type de compte et outils', 'Passer à un compte professionnel'],
+    path: ['Votre profil (votre photo, en bas à droite)', 'Les 3 traits, en haut à droite', 'Type de compte et outils', 'Passer à un compte professionnel'],
     note: 'Gratuit. Vos photos et vos abonnés restent.',
   },
   {
