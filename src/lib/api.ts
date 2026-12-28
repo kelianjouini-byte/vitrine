@@ -292,7 +292,7 @@ export async function fetchRemotePosts(shopId?: string): Promise<RemotePost[]> {
   if (!supabase || !uid) return [];
   let query = supabase
     .from('posts')
-    .select('id, status, kind, media_type, instagram_caption, hashtags, platforms, image_url, image_urls, created_at, created_by, reviewed_by, published_at, scheduled_at, review_state, review_note, post_publications(platform, status, platform_post_url, error_message, published_at)');
+    .select('id, status, kind, media_type, instagram_caption, hashtags, platforms, image_url, image_urls, created_at, created_by, reviewed_by, published_at, scheduled_at, auto_publish, auto_error, review_state, review_note, post_publications(platform, status, platform_post_url, error_message, published_at)');
   // Plusieurs boutiques : seulement l'historique de la boutique ouverte.
   if (shopId) query = query.eq('business_id', shopId);
   const { data, error } = await query.order('created_at', { ascending: false }).limit(200);
@@ -311,6 +311,8 @@ export async function fetchRemotePosts(shopId?: string): Promise<RemotePost[]> {
     created_at: r.created_at,
     published_at: r.published_at,
     scheduled_at: r.scheduled_at ?? null,
+    auto_publish: r.auto_publish === true,
+    auto_error: r.auto_error ?? null,
     platforms: Array.isArray(r.platforms) ? r.platforms : null,
     review_state: r.review_state ?? null,
     review_note: r.review_note ?? null,
@@ -873,8 +875,8 @@ export async function setTeamNote(note: string): Promise<void> {
 }
 
 /** Le patron programme le post d'un employé pour un jour (rien n'est publié maintenant ; +50 points pour l'employé). */
-export async function schedulePendingPost(postId: string, caption: string | undefined, scheduledAt: string, hashtags?: string[]): Promise<{ points: ApprovePoints | null; imageUrl: string | null; photoCount: number }> {
-  const res = await callFunction<{ points?: ApprovePoints | null; imageUrl?: string | null; photoCount?: number }>('team', { action: 'schedule', post_id: postId, caption, hashtags, scheduled_at: scheduledAt });
+export async function schedulePendingPost(postId: string, caption: string | undefined, scheduledAt: string, hashtags?: string[], autoPublish = false): Promise<{ points: ApprovePoints | null; imageUrl: string | null; photoCount: number }> {
+  const res = await callFunction<{ points?: ApprovePoints | null; imageUrl?: string | null; photoCount?: number }>('team', { action: 'schedule', post_id: postId, caption, hashtags, scheduled_at: scheduledAt, auto_publish: autoPublish });
   return { points: res.points ?? null, imageUrl: res.imageUrl ?? null, photoCount: res.photoCount ?? 1 };
 }
 
@@ -882,12 +884,17 @@ export async function schedulePendingPost(postId: string, caption: string | unde
  * Son propre post programmé (patron, ou employé qui publie seul) : gardé aussi sur le serveur,
  * pour le retrouver sur un autre téléphone. Rien n'est publié.
  */
-export async function planPost(input: Omit<PublishInput, 'postId' | 'imagePaths'> & { postId: string; imagePaths?: string[]; videoPath?: string; coverPath?: string | null; scheduledAt: string }): Promise<void> {
+export async function planPost(input: Omit<PublishInput, 'postId' | 'imagePaths'> & { postId: string; imagePaths?: string[]; videoPath?: string; coverPath?: string | null; scheduledAt: string; autoPublish?: boolean }): Promise<void> {
   await callFunction('team', {
     action: 'plan', post_id: input.postId, caption: input.caption, hashtags: input.hashtags, platforms: input.platforms,
     image_paths: input.imagePaths, video_path: input.videoPath, cover_path: input.coverPath ?? undefined,
-    idempotency_key: input.idempotencyKey, scheduled_at: input.scheduledAt,
+    idempotency_key: input.idempotencyKey, scheduled_at: input.scheduledAt, auto_publish: input.autoPublish === true,
   });
+}
+
+/** Change d'avis sur un post programmé : « Il part tout seul » (true) ou « Je le publie moi-même » (false). */
+export async function setAutoPublish(postId: string, auto: boolean): Promise<void> {
+  await callFunction('team', { action: 'auto', post_id: postId, auto });
 }
 
 /** Retire un post du planning, aussi sur le serveur (il reste dans « Mes posts »). */

@@ -126,6 +126,13 @@ export interface Post {
   videoPath?: string;
   /** Post programmé aussi gardé sur le serveur (retrouvé sur un autre téléphone, retiré partout). */
   plannedOnServer?: boolean;
+  /**
+   * Choisi à la programmation : « Il part tout seul » à l'heure prévue (true, le serveur le publie même téléphone éteint)
+   * ou « Je le publie moi-même » (absent / false : rappel, puis un appui sur « Publier »).
+   */
+  autoPublish?: boolean;
+  /** Il devait partir tout seul mais n'est pas parti : pourquoi (il attend alors un appui sur « Publier »). */
+  autoError?: string | null;
   coverPath?: string | null;
   /** Clé anti-doublon de la publication (un post préparé n'est publié qu'une fois). */
   idempotencyKey?: string;

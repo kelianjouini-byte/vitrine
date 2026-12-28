@@ -8,7 +8,7 @@ import { daysLeft, euros, isLiveStatus, offersFrom, TRIAL_REPORT_DAYS_BEFORE } f
 import { colors, fonts, glassSurface } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { daysUntil, inDaysLabel, upcomingEvents, upcomingHolidays } from '../lib/events';
-import { announceDate, dayKey, holidayAnswer } from '../lib/planning';
+import { announceDate, dayKey, holidayAnswer, hourLabel } from '../lib/planning';
 import { MonthReportCard } from '../components/MonthReportCard';
 import { ShopSwitcher } from '../components/ShopSwitcher';
 import { PhotoButton } from '../components/PhotoButton';
@@ -129,13 +129,14 @@ export function Home({ open = false }: { open?: boolean } = {}) {
     }
   }
 
-  const scheduledDue = !!scheduled && new Date(scheduled.scheduledFor ?? scheduled.createdAt) <= new Date();
+  // Un post qui n'est pas parti tout seul remonte en haut, comme un post qui attend son appui.
+  const scheduledDue = !!scheduled && (!!scheduled.autoError || new Date(scheduled.scheduledFor ?? scheduled.createdAt) <= new Date());
   const scheduledCard = scheduled ? (
           <Card onPress={() => { go({ name: 'planning' }); go({ name: 'planDay', day: dayKey(new Date(scheduled.scheduledFor ?? scheduled.createdAt)) }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <IconTile size={40}><CheckIcon size={20} color={colors.green} /></IconTile>
             <View style={{ flex: 1 }}>
-              <Body style={{ fontWeight: '700' }}>{scheduledDue ? 'Votre post vous attend' : allScheduled.length > 1 ? `${allScheduled.length} posts sont programmés` : 'Un post est programmé'}</Body>
-              <Body soft size={15}>{scheduledDue || allScheduled.length < 2 ? 'Prévu le' : 'Le prochain :'} {new Date(scheduled.scheduledFor ?? scheduled.createdAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Body>
+              <Body style={{ fontWeight: '700' }}>{scheduled.autoError ? "Votre post n'est pas parti" : scheduledDue ? (scheduled.autoPublish ? 'Votre post est en train de partir' : 'Votre post vous attend') : allScheduled.length > 1 ? `${allScheduled.length} posts sont programmés` : scheduled.autoPublish ? 'Un post partira tout seul' : 'Un post est programmé'}</Body>
+              <Body soft size={15}>{scheduled.autoError ? 'Touchez ici pour le publier en un appui.' : `${scheduledDue || allScheduled.length < 2 ? 'Prévu le' : 'Le prochain :'} ${new Date(scheduled.scheduledFor ?? scheduled.createdAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${hourLabel(new Date(scheduled.scheduledFor ?? scheduled.createdAt))}`}</Body>
             </View>
             <Chevron />
           </Card>

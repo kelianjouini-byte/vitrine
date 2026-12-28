@@ -1,28 +1,86 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Button } from './ui';
-import { CheckIcon, ClockIcon } from './icons';
+import { CheckIcon, ClockIcon, SendIcon } from './icons';
 import { colors, fonts } from '../lib/theme';
 import { useApp } from '../lib/store';
-import { DAY_NAMES, dayKey, dayLabel, parseDayKey, weekday } from '../lib/planning';
+import { DAY_NAMES, dayKey, dayLabel, parseDayKey, scheduleSlots, weekday } from '../lib/planning';
 import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
 
-const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** Le choix fait en programmant : l'heure, et s'il part tout seul ou si le commerçant le publie lui-même. */
+export interface ScheduleChoice {
+  hour: number;
+  auto: boolean;
+}
+
+/**
+ * « Comment le publier ? » : deux tuiles côte à côte, rien n'est coché d'avance (le commerçant choisit à chaque fois).
+ * Servi en programmant, et sur la page du jour pour changer d'avis.
+ */
+export function PublishModeChoice({ value, onChange, disabled }: {
+  value: boolean | null;
+  onChange: (auto: boolean) => void;
+  disabled?: boolean;
+}) {
+  const options = [
+    { auto: true, title: 'Tout seul', text: 'Vitrine le publie', Icon: SendIcon },
+    { auto: false, title: 'Moi-même', text: 'Un rappel, un appui', Icon: ClockIcon },
+  ];
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 10 }}>
+      {options.map(({ auto, title, text, Icon }) => {
+        const on = value === auto;
+        return (
+          <Pressable key={title} onPress={() => onChange(auto)} disabled={disabled} accessibilityRole="radio" accessibilityState={{ selected: on, disabled }}
+            accessibilityLabel={auto ? 'Il part tout seul : Vitrine le publie à l\'heure prévue, même téléphone éteint' : 'Je le publie moi-même : un rappel, puis un appui sur Publier'}
+            style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 16, paddingHorizontal: 8, borderRadius: 18, borderWidth: 2, borderColor: on ? colors.green : colors.border, backgroundColor: on ? colors.greenSoft : colors.white, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 })}>
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: on ? colors.green : colors.greenSoft, alignItems: 'center', justifyContent: 'center' }}>
+              {on ? <CheckIcon size={22} /> : <Icon size={22} color={colors.green} />}
+            </View>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: on ? colors.greenDark : colors.text, fontFamily: fonts.body }}>{title}</Text>
+            <Text style={{ fontSize: 14, color: colors.textSoft, fontFamily: fonts.body, textAlign: 'center' }}>{text}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Petit titre d'étape : « 1  Quel jour ? ». */
+function Step({ n, title }: { n: number; title: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: colors.white, fontWeight: '700', fontSize: 14, fontFamily: fonts.body }}>{n}</Text>
+      </View>
+      <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text, fontFamily: fonts.body }}>{title}</Text>
+    </View>
+  );
+}
 
 /**
  * « Programmer » : un bouton, puis une frise des 7 prochains jours (à partir de demain : aujourd'hui, on publie tout de suite),
- * avec les fêtes, les jours fériés et ce qui est déjà programmé.
- * Rien n'est publié tout seul : ce jour-là, Vitrine rappelle le post et il part en un appui.
+ * avec les fêtes, les jours fériés et ce qui est déjà programmé. Puis l'heure (matin, midi, soir), et à chaque fois
+ * le choix : « Il part tout seul » ou « Je le publie moi-même » (rappel, puis un appui).
+ * canAuto = false (pas de serveur, ou employé qui envoie au patron) : seulement le rappel.
+ * fixedDay : le jour est déjà choisi (on vient du planning) ; le choix s'ouvre tout de suite.
  */
-export function SchedulePicker({ hour, busy, disabled, onSchedule }: {
+export function SchedulePicker({ hour, busy, disabled, canAuto, fixedDay, onSchedule }: {
+  /** L'heure des rappels (réglages) : l'heure « du matin ». */
   hour: number;
   busy?: boolean;
   disabled?: boolean;
-  onSchedule: (day: string) => void;
+  canAuto: boolean;
+  fixedDay?: string;
+  onSchedule: (day: string, choice: ScheduleChoice) => void;
 }) {
   const { posts, business } = useApp();
-  const [open, setOpen] = useState(false);
-  const [day, setDay] = useState<string | null>(null);
+  const [open, setOpen] = useState(!!fixedDay);
+  const [day, setDay] = useState<string | null>(fixedDay ?? null);
+  const slots = useMemo(() => scheduleSlots(hour), [hour]);
+  const [at, setAt] = useState(slots[0].hour);
+  const [auto, setAuto] = useState<boolean | null>(null);
   const nextDays = useMemo(() => Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i + 1);
@@ -56,46 +114,64 @@ export function SchedulePicker({ hour, busy, disabled, onSchedule }: {
   }, [business, nextDays]);
 
   if (!open) return <Button title="Programmer" kind="secondary" disabled={disabled} icon={<ClockIcon size={20} color={colors.green} />} onPress={() => setOpen(true)} />;
+  const dayName = day ? (fixedDay || day !== dayKey(nextDays[0]) ? DAY_NAMES[weekday(parseDayKey(day))].toLowerCase() : 'demain') : '';
+  const ready = !!day && (!canAuto || auto !== null);
   return (
     <View style={{ gap: 12 }}>
-      <Body style={{ fontWeight: '700' }}>Quel jour le publier ?</Body>
-      <Body soft size={15}>{`Ce jour-là, à ${hour} h, Vitrine vous le rappelle. Un appui sur « Publier » et c'est parti.`}</Body>
-      <View accessibilityRole="radiogroup">
-        {nextDays.map((d, i) => {
-          const k = dayKey(d);
-          const on = day === k;
-          const last = i === nextDays.length - 1;
-          const fete = occasions.get(k);
+      {!fixedDay && <Step n={1} title="Quel jour ?" />}
+      {!fixedDay && (
+        <>
+          {/* Les 7 jours en petites tuiles ; un point orange = une fête ou un jour férié. */}
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 6 }}>
+            {nextDays.map((d, i) => {
+              const k = dayKey(d);
+              const on = day === k;
+              const fete = occasions.get(k);
+              return (
+                <Pressable key={k} onPress={() => setDay(k)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                  accessibilityLabel={[i === 0 ? 'Demain' : '', dayLabel(d), ...(fete ?? []), planned.get(k) ?? ''].filter(Boolean).join(', ')}
+                  style={({ pressed }) => ({ flex: 1, minHeight: 72, borderRadius: 14, borderWidth: 2, borderColor: on ? colors.green : colors.border, backgroundColor: on ? colors.green : colors.white, alignItems: 'center', justifyContent: 'center', gap: 2, opacity: pressed ? 0.85 : 1 })}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: on ? colors.white : colors.textSoft, fontFamily: fonts.body }}>{DAY_NAMES[weekday(d)].slice(0, 3)}</Text>
+                  <Text style={{ fontSize: 20, fontWeight: '700', color: on ? colors.white : colors.text, fontFamily: fonts.body }}>{d.getDate()}</Text>
+                  <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: fete ? colors.orange : planned.has(k) ? (on ? colors.white : colors.green) : 'transparent' }} />
+                </Pressable>
+              );
+            })}
+          </View>
+          {day && (
+            <Body size={15} style={{ color: colors.greenDark, fontWeight: '600' }}>
+              {[`${day === dayKey(nextDays[0]) ? 'Demain, ' : ''}${dayLabel(parseDayKey(day)).toLowerCase()}`, ...(occasions.get(day) ?? []), planned.get(day) ?? ''].filter(Boolean).join(' · ')}
+            </Body>
+          )}
+        </>
+      )}
+
+      <Step n={fixedDay ? 1 : 2} title="À quelle heure ?" />
+      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8 }}>
+        {slots.map((s) => {
+          const on = at === s.hour;
           return (
-            <Pressable key={k} onPress={() => setDay(k)} accessibilityRole="radio" accessibilityState={{ selected: on }}
-              accessibilityLabel={[i === 0 ? 'Demain' : '', dayLabel(d), ...(occasions.get(k) ?? []), planned.get(k) ?? ''].filter(Boolean).join(', ')}
-              style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: 64 }}>
-              {/* La frise : un trait vertical, un rond par jour. */}
-              <View style={{ width: 36, alignItems: 'center' }}>
-                <View style={{ width: 3, flex: 1, backgroundColor: i === 0 ? 'transparent' : colors.greenSoft }} />
-                <View style={{ width: on ? 24 : 16, height: on ? 24 : 16, borderRadius: 12, backgroundColor: on ? colors.green : fete ? colors.orange : colors.white, borderWidth: 3, borderColor: on ? colors.green : fete ? colors.orange : colors.greenSoft, alignItems: 'center', justifyContent: 'center' }}>
-                  {on && <CheckIcon size={13} />}
-                </View>
-                <View style={{ width: 3, flex: 1, backgroundColor: last ? 'transparent' : colors.greenSoft }} />
-              </View>
-              <View style={{ flex: 1, marginVertical: 4, marginLeft: 6, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: on ? colors.green : colors.border, backgroundColor: on ? colors.greenSoft : colors.white, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ flex: 1, paddingVertical: 8 }}>
-                  <Text style={{ fontSize: 17, fontWeight: '700', color: on ? colors.greenDark : colors.text, fontFamily: fonts.body }}>{i === 0 ? 'Demain' : DAY_NAMES[weekday(d)]}</Text>
-                  <Text style={{ fontSize: 14, color: colors.textSoft, fontFamily: fonts.body }}>{`${i === 0 ? `${DAY_NAMES[weekday(d)].toLowerCase()} ` : ''}${d.getDate()} ${MONTHS[d.getMonth()]}`}</Text>
-                  {fete && <Text style={{ fontSize: 14, fontWeight: '700', color: colors.orangeText, fontFamily: fonts.body, marginTop: 2 }}>{fete.join(' · ')}</Text>}
-                </View>
-                {planned.has(k) && (
-                  <View style={{ backgroundColor: colors.greenSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.greenDark, fontFamily: fonts.body }}>{planned.get(k)}</Text>
-                  </View>
-                )}
-              </View>
+            <Pressable key={s.label} onPress={() => setAt(s.hour)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${s.label}, ${s.hour} heures`}
+              style={({ pressed }) => ({ flex: 1, minHeight: 64, borderRadius: 14, borderWidth: 2, borderColor: on ? colors.green : colors.border, backgroundColor: on ? colors.greenSoft : colors.white, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+              <Text style={{ fontSize: 14, color: on ? colors.greenDark : colors.textSoft, fontFamily: fonts.body }}>{s.label}</Text>
+              <Text style={{ fontSize: 19, fontWeight: '700', color: on ? colors.greenDark : colors.text, fontFamily: fonts.body }}>{`${s.hour} h`}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Button title={day ? `Programmer pour ${dayLabel(parseDayKey(day)).toLowerCase()}` : 'Touchez un jour'} icon={<CheckIcon size={20} />} disabled={!day || disabled} loading={busy} onPress={() => onSchedule(day!)} style={{ minHeight: 60 }} />
-      <Button title="Annuler" kind="ghost" disabled={busy} onPress={() => { setOpen(false); setDay(null); }} />
+
+      {canAuto ? (
+        <>
+          <Step n={fixedDay ? 2 : 3} title="Comment le publier ?" />
+          <PublishModeChoice value={auto} onChange={setAuto} />
+        </>
+      ) : (
+        <Body soft size={15}>{`À ${at} h, Vitrine vous le rappelle.`}</Body>
+      )}
+
+      <Button title={!day ? 'Touchez un jour' : !ready ? 'Choisissez « comment »' : `Programmer · ${dayName} ${at} h`} icon={<CheckIcon size={20} />}
+        disabled={!ready || disabled} loading={busy} onPress={() => onSchedule(day!, { hour: at, auto: canAuto && auto === true })} style={{ minHeight: 60 }} />
+      {!fixedDay && <Button title="Annuler" kind="ghost" disabled={busy} onPress={() => { setOpen(false); setDay(null); setAuto(null); }} />}
     </View>
   );
 }

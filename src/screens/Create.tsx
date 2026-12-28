@@ -21,7 +21,7 @@ import { DEFAULT_TONE, toneLabel, TONES } from '../lib/business';
 import { AiTextsLeft, AiLimitNotice } from '../components/AiTexts';
 import type { AiTexts } from '../lib/billing';
 import { DAY_NAMES, dayKey, dayLabel, parseDayKey, scheduledTime, statusAfterPublish, weekday } from '../lib/planning';
-import { SchedulePicker } from '../components/SchedulePicker';
+import { SchedulePicker, type ScheduleChoice } from '../components/SchedulePicker';
 
 type Phase = 'pick' | 'photos' | 'crop' | 'generating' | 'preview' | 'publishing';
 
@@ -393,7 +393,7 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
    * `day` : le jour choisi (« Programmer ») ; sinon celui du planning. `then` : où aller ensuite.
    * Sert aussi à garder le post quand on part connecter Instagram et Facebook (la page web est rechargée au retour).
    */
-  async function keepForLater(day: string | undefined = plannedFor, then: 'back' | 'day' | 'settings' = 'back') {
+  async function keepForLater(day: string | undefined = plannedFor, then: 'back' | 'day' | 'settings' = 'back', choice?: ScheduleChoice) {
     if (!day || !slides.length) return;
     if (!caption.trim()) {
       setError('Le texte est vide. Écrivez quelques mots ou demandez un nouveau texte.');
@@ -412,15 +412,29 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
       return;
     }
     // Aujourd'hui : l'heure du rappel est peut-être passée, le post est simplement prêt.
-    const scheduledFor = scheduledTime(day, prefs.hour).toISOString();
-    const post = buildPost(tags, { status: 'scheduled', publications: [], scheduledFor, imagePaths, idempotencyKey: idempotencyKey.current });
-    upsertPost(post);
-    // Gardé aussi sur le serveur : le post se retrouve sur un autre téléphone (sinon, seulement sur celui-ci).
-    if (canPublish && imagePaths?.length) {
+    const scheduledFor = scheduledTime(day, choice?.hour ?? prefs.hour).toISOString();
+    const auto = !!choice?.auto && canPublish;
+    const post = buildPost(tags, { status: 'scheduled', publications: [], scheduledFor, imagePaths, idempotencyKey: idempotencyKey.current, autoPublish: auto });
+    if (auto) {
+      // « Il part tout seul » : c'est le serveur qui le publiera. Il doit donc y être bien rangé, sinon on le dit.
       try {
-        await planPost({ postId: post.id, caption: post.caption, hashtags: tags, platforms: post.platforms, imagePaths, idempotencyKey: idempotencyKey.current, scheduledAt: scheduledFor });
-        upsertPost({ ...post, plannedOnServer: true });
-      } catch { /* hors ligne : il reste programmé sur ce téléphone */ }
+        if (!imagePaths?.length) throw new Error('pas de photos sur le serveur');
+        await planPost({ postId: post.id, caption: post.caption, hashtags: tags, platforms: post.platforms, imagePaths, idempotencyKey: idempotencyKey.current, scheduledAt: scheduledFor, autoPublish: true });
+      } catch (e) {
+        setBusy(false);
+        setError(e instanceof FriendlyError ? e.message : "Le post n'a pas pu être programmé. Vérifiez votre connexion et réessayez.");
+        return;
+      }
+      upsertPost({ ...post, plannedOnServer: true });
+    } else {
+      upsertPost(post);
+      // Gardé aussi sur le serveur : le post se retrouve sur un autre téléphone (sinon, seulement sur celui-ci).
+      if (canPublish && imagePaths?.length) {
+        try {
+          await planPost({ postId: post.id, caption: post.caption, hashtags: tags, platforms: post.platforms, imagePaths, idempotencyKey: idempotencyKey.current, scheduledAt: scheduledFor });
+          upsertPost({ ...post, plannedOnServer: true });
+        } catch { /* hors ligne : il reste programmé sur ce téléphone */ }
+      }
     }
     setBusy(false);
     if (then === 'settings') go({ name: 'connect' });
@@ -649,7 +663,12 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
 
       {error && <Notice tone="red" title="Nous avons besoin de votre attention" text={error} />}
 
-      {plannedLabel ? (
+      {plannedLabel && canPublish ? (
+        <>
+          <SchedulePicker hour={prefs.hour} busy={busy} canAuto={isBackendConfigured} fixedDay={plannedFor} onSchedule={(day, choice) => keepForLater(day, 'back', choice)} />
+          <Button title="Publier maintenant" kind="secondary" disabled={busy || blocked} onPress={publish} />
+        </>
+      ) : plannedLabel ? (
         <>
           <Button title={`Programmer pour ${DAY_NAMES[weekday(parseDayKey(plannedFor!))].toLowerCase()}`} icon={<CheckIcon size={20} />} loading={busy} onPress={() => keepForLater()} style={{ minHeight: 64 }} />
           <Button title={canPublish ? 'Publier maintenant' : 'Envoyer au patron maintenant'} kind="secondary" disabled={busy || blocked} onPress={publish} />
@@ -657,7 +676,7 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
       ) : canPublish ? (
         <>
           <Button title={alsoStory ? 'Publier le post et la story' : 'Publier maintenant'} disabled={blocked} onPress={publish} style={{ minHeight: 64 }} />
-          {!alsoStory && <SchedulePicker hour={prefs.hour} busy={busy} onSchedule={(day) => keepForLater(day, 'day')} />}
+          {!alsoStory && <SchedulePicker hour={prefs.hour} busy={busy} canAuto={isBackendConfigured} onSchedule={(day, choice) => keepForLater(day, 'day', choice)} />}
         </>
       ) : (
         <>

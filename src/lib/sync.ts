@@ -19,6 +19,9 @@ export interface RemotePost {
   published_at: string | null;
   /** Post programmé : le jour et l'heure prévus. */
   scheduled_at?: string | null;
+  /** « Il part tout seul » à l'heure prévue, et pourquoi il n'est pas parti s'il a raté. */
+  auto_publish?: boolean;
+  auto_error?: string | null;
   /** Réseaux choisis (utile pour un post programmé, pas encore publié). */
   platforms?: Platform[] | null;
   /** Validation par un patron (post d'un employé). */
@@ -43,6 +46,12 @@ export interface RemotePost {
 const FINAL: PostStatus[] = ['published', 'partially_published', 'failed'];
 /** Seuls les posts publiés sont ajoutés depuis le serveur (un échec ancien n'a pas sa place dans l'historique). */
 const IMPORT: PostStatus[] = ['published', 'partially_published'];
+
+/** « Tout seul » tel que le serveur le connaît (un ancien serveur ne renvoie rien : on ne change rien). */
+function autoOf(r: RemotePost): Pick<Post, 'autoPublish' | 'autoError'> | Record<string, never> {
+  if (r.auto_publish === undefined) return {};
+  return { autoPublish: r.auto_publish, autoError: r.auto_error ?? null };
+}
 
 function toPublications(r: RemotePost): PublicationResult[] {
   return r.publications.map((p) => ({
@@ -80,6 +89,8 @@ export function mergePosts(local: Post[], remote: RemotePost[], opts: { patron?:
         platforms: r.platforms?.length ? r.platforms : ['instagram', 'facebook'],
         status: 'scheduled',
         scheduledFor: r.scheduled_at,
+        autoPublish: r.auto_publish === true,
+        autoError: r.auto_error ?? null,
         createdAt: r.created_at,
         publications: [],
         // Son propre post : publié comme un post normal, avec ses fichiers déjà sur le serveur.
@@ -102,7 +113,22 @@ export function mergePosts(local: Post[], remote: RemotePost[], opts: { patron?:
       }
       // Un patron a programmé ou publié ailleurs le post d'un employé : ce téléphone le suit.
       if (mine.status === 'scheduled' && mine.reviewState === 'approved' && r.status === 'scheduled' && r.scheduled_at) {
-        byId.set(r.id, { ...mine, scheduledFor: r.scheduled_at, imageUri: /^https?:/.test(mine.imageUri) ? r.imageUrl ?? mine.imageUri : mine.imageUri });
+        byId.set(r.id, { ...mine, scheduledFor: r.scheduled_at, ...autoOf(r), imageUri: /^https?:/.test(mine.imageUri) ? r.imageUrl ?? mine.imageUri : mine.imageUri });
+        continue;
+      }
+      // Son post programmé : « tout seul » ou non (changé sur un autre téléphone), et pourquoi il n'est pas parti.
+      if (mine.status === 'scheduled' && mine.plannedOnServer && r.status === 'scheduled') {
+        byId.set(r.id, { ...mine, ...autoOf(r), scheduledFor: r.scheduled_at ?? mine.scheduledFor });
+        continue;
+      }
+      // Toujours programmé sur le serveur (il réessaie, ou attend un appui) : un échec vu en route ne reste pas affiché.
+      if ((mine.status === 'failed' || mine.status === 'publishing') && r.status === 'scheduled' && r.scheduled_at && (mine.plannedOnServer || mine.reviewState === 'approved')) {
+        byId.set(r.id, { ...mine, status: 'scheduled', scheduledFor: r.scheduled_at, ...autoOf(r) });
+        continue;
+      }
+      // Parti tout seul (ou en cours d'envoi) pendant que l'appli était fermée : il n'est plus « programmé ».
+      if (mine.status === 'scheduled' && r.status === 'publishing') {
+        byId.set(r.id, { ...mine, status: 'publishing' });
         continue;
       }
       // Post envoyé au patron et refusé : on le dit à l'employé, avec le petit mot du patron.

@@ -7,8 +7,10 @@
 //   - 'points'      : {post_id?} -> mes points, l'objectif de l'équipe, et ce qu'un post m'a rapporté
 //   - 'my_posts'    : un employé : ses envois (à refaire, en attente, publiés), sur tous ses téléphones
 //  Patrons et employés qui publient seuls :
-//   - 'plan'        : {post_id, caption, hashtags, platforms, image_paths | video_path, scheduled_at, idempotency_key}
+//   - 'plan'        : {post_id, caption, hashtags, platforms, image_paths | video_path, scheduled_at, idempotency_key, auto_publish?}
 //                     -> son propre post programmé pour un jour, gardé sur le serveur (visible sur tous ses téléphones)
+//                     auto_publish = true : « Il part tout seul » à l'heure prévue (fonction publish-scheduled)
+//   - 'auto'        : {post_id, auto} -> change d'avis : « Il part tout seul » ou « Je le publie moi-même »
 //   - 'unplan'      : {post_id} -> retiré du planning (le post reste dans « Mes posts »)
 //  Patrons seulement :
 //   - 'members'     : l'équipe, avec le code de chaque personne
@@ -18,7 +20,8 @@
 //   - 'remove'      : {memberId} (son accès est supprimé ; ses posts restent dans la boutique)
 //   - 'pending'     : les posts envoyés par les employés, à valider
 //   - 'approve'     : {post_id, caption?, hashtags?} -> publie (texte éventuellement modifié par le patron), aussi un post programmé
-//   - 'schedule'    : {post_id, caption?, hashtags?, scheduled_at} -> programmé pour un jour (+50 points), publié ce jour-là par 'approve'
+//   - 'schedule'    : {post_id, caption?, hashtags?, scheduled_at, auto_publish?} -> programmé pour un jour (+50 points),
+//                     publié ce jour-là tout seul (auto_publish) ou par 'approve' (un appui du patron)
 //   - 'reject'      : {post_id, note?}
 //   - 'add_shop'    : {businessName, businessType, trade?, city, postalCode} -> la boutique ajoutée (prix mis à jour chez Stripe)
 //   - 'remove_shop' : {shopId}
@@ -56,6 +59,16 @@ function readScheduledAt(v: unknown): string {
   return at.toISOString();
 }
 
+/**
+ * « Il part tout seul » : l'accord du commerçant pour CE post (qui, quand). Sinon, il le publie lui-même.
+ * Révocable à tout moment (action 'auto', ou « Retirer du planning »).
+ */
+function autoFields(on: boolean, userId: string) {
+  return on
+    ? { auto_publish: true, auto_publish_by: userId, auto_publish_consent_at: new Date().toISOString(), auto_attempts: 0, auto_error: null }
+    : { auto_publish: false, auto_attempts: 0, auto_error: null };
+}
+
 Deno.serve(handler(async (req) => {
   const body = await req.json().catch(() => ({}));
   if (body.action === 'login') return login(body);
@@ -90,8 +103,24 @@ Deno.serve(handler(async (req) => {
     if (!post) return json({ ok: true });
     // Le sien redevient un brouillon ; celui d'un employé revient dans les posts à valider.
     const mineToo = post.created_by === userId;
-    await db.from('posts').update({ status: 'awaiting_approval', scheduled_at: null, ...(mineToo ? {} : { review_state: 'pending' }) }).eq('id', post.id);
+    await db.from('posts').update({ status: 'awaiting_approval', scheduled_at: null, auto_publish: false, auto_error: null, ...(mineToo ? {} : { review_state: 'pending' }) }).eq('id', post.id);
     return json({ ok: true });
+  }
+  if (action === 'auto') {
+    if (!member.canPublish) throw new HttpError(403, 'forbidden', 'Seul un patron peut faire cela.');
+    const id = String(body.post_id ?? '');
+    if (!UUID.test(id)) throw new HttpError(400, 'bad_request', 'Post introuvable.');
+    const { data: post } = await db.from('posts').select('id, scheduled_at').eq('id', id).eq('status', 'scheduled').eq('kind', 'post').in('business_id', member.shopIds).maybeSingle();
+    if (!post) throw new HttpError(404, 'not_found', 'Ce post n\'est plus programmé.');
+    const on = body.auto === true;
+    if (on) {
+      if (!post.scheduled_at || new Date(post.scheduled_at).getTime() <= Date.now() + 60_000) {
+        throw new HttpError(400, 'too_late', 'L\'heure prévue est passée : appuyez sur « Publier maintenant ».');
+      }
+      await requireAccess(db, company);
+    }
+    await db.from('posts').update(autoFields(on, userId)).eq('id', post.id).eq('status', 'scheduled');
+    return json({ ok: true, auto: on });
   }
 
   requirePatron(member);
@@ -178,7 +207,7 @@ Deno.serve(handler(async (req) => {
       const at = readScheduledAt(body.scheduled_at);
       const caption = str(body.caption, 2000) || post.instagram_caption || '';
       await db.from('posts').update({
-        review_state: 'approved', reviewed_by: userId, status: 'scheduled', scheduled_at: at,
+        review_state: 'approved', reviewed_by: userId, status: 'scheduled', scheduled_at: at, ...autoFields(body.auto_publish === true, userId),
         instagram_caption: caption, facebook_caption: caption, hashtags: readHashtags(body.hashtags) ?? post.hashtags ?? [],
       }).eq('id', post.id);
       // Programmé compte comme validé : +50 points pour l'employé (une seule fois, même quand il sera publié).
@@ -477,7 +506,7 @@ async function submitPost({ db, userId, business, company }: Ctx, body: Record<s
   if (!platforms.length || key.length < 16) throw new HttpError(400, 'bad_request', 'Choisissez au moins un réseau.');
   await requireAccess(db, company);
   const base = plannedAt
-    ? { business_id: business.id, platforms, idempotency_key: key, review_state: 'approved', reviewed_by: userId, review_note: null, status: 'scheduled', scheduled_at: plannedAt }
+    ? { business_id: business.id, platforms, idempotency_key: key, review_state: 'approved', reviewed_by: userId, review_note: null, status: 'scheduled', scheduled_at: plannedAt, ...autoFields(body.auto_publish === true && body.kind !== 'story', userId) }
     : { business_id: business.id, platforms, idempotency_key: key, review_state: 'pending', review_note: null, submitted_at: new Date().toISOString(), status: 'awaiting_approval' };
 
   if (body.kind === 'story') {

@@ -4,7 +4,10 @@ import { env, HttpError } from './http.ts';
 export const GRAPH_VERSION = env('META_GRAPH_VERSION') ?? 'v23.0';
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 
-/** Permissions demandées — à revérifier dans la documentation Meta à jour avant la revue. */
+/**
+ * Permissions demandées : uniquement celles que Meta a approuvées (revue d'app, 26 déc. 2026).
+ * Une permission non approuvée ne peut pas être donnée par un commerçant sans rôle dans l'appli Meta.
+ */
 export const META_SCOPES = [
   'pages_show_list',
   'pages_read_engagement',
@@ -13,8 +16,8 @@ export const META_SCOPES = [
   'instagram_content_publish',
   'business_management',
   // Statistiques (bilan du mois) et nombre de commentaires.
+  // pages_read_user_content retirée : refusée par Meta, et inutile (les compteurs passent par pages_read_engagement).
   'read_insights',
-  'pages_read_user_content',
   'instagram_manage_insights',
   // Répondre aux commentaires (pages_manage_engagement, instagram_manage_comments) :
   // à rajouter le jour où la fonction existe, Meta refuse une permission non utilisée.

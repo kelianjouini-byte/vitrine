@@ -122,7 +122,7 @@ function DayRow({ day, isToday, past, posts, onPress }: { day: PlanDay; isToday:
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
           {!gone && <Badge text={shown ? (shown.kind === 'story' ? 'Story' : shown.mediaType === 'video' ? 'Reel' : 'Post') : k.text} tone={shown ? (shown.kind === 'story' ? 'sand' : 'green') : k.tone} />}
-          {ready && <Badge text="Programmé" tone="green" />}
+          {ready && <Badge text={ready.autoError ? 'Pas parti' : ready.autoPublish ? 'Part tout seul' : 'Programmé'} tone={ready.autoError ? 'orange' : 'green'} />}
           {done && <Badge text="Publié" tone="green" />}
           {!gone && day.occasion && (!shown || dayKey(day.occasion.date) === dayKey(day.date)) && <Badge text={day.occasion.name} tone="orange" />}
           {day.holiday && <Badge text="Férié" tone="green" />}
