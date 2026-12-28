@@ -74,6 +74,8 @@ export function NetworkCards({ onDone, onAvailability }: { onDone?: () => void; 
   const [tutorial, setTutorial] = useState(false);
   // Aide pas à pas : Instagram professionnel + Page Facebook + les deux reliés.
   const [help, setHelp] = useState(false);
+  // Question où l'aide commence : 1 = « Page Facebook » quand Facebook dit qu'il n'y a aucune Page.
+  const helpStart = failure && /[?&]reason=no_page/.test(failure) ? 1 : 0;
 
   useEffect(() => {
     if (!isBackendConfigured) return;
@@ -235,7 +237,7 @@ export function NetworkCards({ onDone, onAvailability }: { onDone?: () => void; 
       {!allConnected && ready !== false && !shown?.help && (
         <Button title={"Mon Instagram est-il prêt\u00A0?"} kind="ghost" onPress={() => setHelp(true)} />
       )}
-      <InstagramHelp visible={help} onClose={() => setHelp(false)} onDone={ready === false ? undefined : () => { setHelp(false); setTutorial(true); }} />
+      <InstagramHelp visible={help} start={helpStart} onClose={() => setHelp(false)} onDone={ready === false ? undefined : () => { setHelp(false); setTutorial(true); }} />
     </View>
   );
 }
