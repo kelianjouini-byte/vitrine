@@ -270,6 +270,16 @@ export function scheduleSlots(prefHour: number): { label: string; hour: number }
   ];
 }
 
+/**
+ * Les heures encore possibles ce jour-là : toutes pour un jour à venir ; aujourd'hui, seulement
+ * celles qui ne sont pas passées (au moins 10 minutes d'avance : photo le matin, post à midi ou le soir).
+ */
+export function slotsLeft<T extends { hour: number }>(slots: T[], key: string, now: Date = new Date(), marginMinutes = 10): T[] {
+  if (key !== dayKey(now)) return slots;
+  const minutes = now.getHours() * 60 + now.getMinutes() + marginMinutes;
+  return slots.filter((s) => s.hour * 60 > minutes);
+}
+
 /** L'heure d'un post programmé, en clair : « 12 h », « 9 h 30 ». */
 export function hourLabel(d: Date): string {
   return d.getMinutes() ? `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}` : `${d.getHours()} h`;

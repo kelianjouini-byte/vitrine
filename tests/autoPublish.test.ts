@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AUTO_MAX_ATTEMPTS, autoAfterTry, autoDue, autoFailEmail, autoReason, autoTooLate } from '../supabase/functions/_shared/autoPublish.ts';
 import { mergePosts, type RemotePost } from '../src/lib/sync.ts';
-import { readyReminder, scheduleSlots, scheduledTime } from '../src/lib/planning.ts';
+import { dayKey, readyReminder, scheduleSlots, scheduledTime, slotsLeft } from '../src/lib/planning.ts';
 import type { Post } from '../src/lib/types.ts';
 
 const now = new Date('2026-12-27T11:02:00Z');
@@ -121,4 +121,15 @@ test("parti tout seul pendant que l'appli était fermée : il passe dans « Mes 
 test('un échec vu en route (le serveur va réessayer) ne reste pas affiché', () => {
   const mine = post({ plannedOnServer: true, autoPublish: true, status: 'failed', scheduledFor: '2026-12-28T11:00:00Z' });
   assert.equal(mergePosts([mine], [remote()])[0].status, 'scheduled');
+});
+
+test("programmer aujourd'hui : seules les heures pas encore passées", () => {
+  const slots = scheduleSlots(10);
+  const at = (h: number, m = 0) => new Date(2026, 11, 29, h, m);
+  const today = dayKey(at(8));
+  assert.deepEqual(slotsLeft(slots, today, at(8)).map((s) => s.hour), [10, 12, 18]);
+  assert.deepEqual(slotsLeft(slots, today, at(10, 30)).map((s) => s.hour), [12, 18]);
+  assert.deepEqual(slotsLeft(slots, today, at(11, 55)).map((s) => s.hour), [18]);
+  assert.deepEqual(slotsLeft(slots, today, at(17, 55)).map((s) => s.hour), []);
+  assert.deepEqual(slotsLeft(slots, dayKey(new Date(2026, 11, 30)), at(20)).map((s) => s.hour), [10, 12, 18]);
 });
