@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle, type StyleProp } from 'react-native';
 import { brand, colors, fonts, glass, glassSurface, greenGradient, radius } from '../lib/theme';
-import { BackIcon, CheckIcon, ChevronIcon, FacebookMark, InstagramMark, LockIcon, VideoIcon } from './icons';
+import { BackIcon, CheckIcon, ChevronDownIcon, ChevronIcon, FacebookMark, InstagramMark, LockIcon, VideoIcon } from './icons';
 import type { Platform, Post, SocialConnection } from '../lib/types';
 import { isBackendConfigured } from '../lib/config';
 
@@ -170,6 +170,28 @@ export function IconTile({ children, tone = 'green', size = 48 }: { children: Re
   return (
     <View style={{ width: size, height: size, borderRadius: size / 3, backgroundColor: tone === 'green' ? 'rgba(220,239,227,0.9)' : 'rgba(252,239,217,0.9)', alignItems: 'center', justifyContent: 'center' }}>
       {children}
+    </View>
+  );
+}
+
+/**
+ * Volet repliable : une ligne (icône, titre, petit résumé) qu'on touche pour ouvrir ou refermer.
+ * Fermé par défaut : l'écran reste court, et on n'ouvre que ce qui nous intéresse.
+ */
+export function Fold({ icon, title, summary, children, tone = 'green' }: { icon: React.ReactNode; title: string; summary?: string; children: React.ReactNode; tone?: 'green' | 'orange' }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <View style={s.card}>
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={summary ? `${title}. ${summary}` : title}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, opacity: pressed ? 0.75 : 1 })}>
+        <IconTile tone={tone} size={44}>{icon}</IconTile>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontFamily: fonts.body, fontSize: 17, fontWeight: '700', color: colors.text }}>{title}</Text>
+          {summary ? <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 15, color: colors.textSoft }}>{summary}</Text> : null}
+        </View>
+        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><ChevronDownIcon size={22} color={colors.green} /></View>
+      </Pressable>
+      {open && <View style={{ marginTop: 14, gap: 10 }}>{children}</View>}
     </View>
   );
 }
