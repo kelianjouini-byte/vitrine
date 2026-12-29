@@ -8,7 +8,8 @@ import type { Post, PublicationResult } from '../lib/types';
 import { hasStats, type Stats } from '../lib/stats';
 import { StatsRow } from './Posts';
 import { PointsScene } from '../components/PointsScene';
-import { teamPoints } from '../lib/api';
+import { FriendlyError, retryPublication, teamPoints } from '../lib/api';
+import { statusAfterPublish } from '../lib/planning';
 import type { PointsSummary } from '../lib/team';
 
 /** « Votre post », « Votre story », « Votre Reel ». */
@@ -20,7 +21,9 @@ const again = (p: Post) => (p.kind === 'story' ? { name: 'story' as const } : p.
  * `alsoId` : la story publiée en même temps (Post + Story, Reel + Story), montrée en dessous.
  */
 export function Published({ postId, alsoId }: { postId: string; alsoId?: string }) {
-  const { posts, go, team, stats, syncPosts } = useApp();
+  const { posts, go, team, stats, syncPosts, upsertPost } = useApp();
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const post = posts.find((p) => p.id === postId);
   const also = alsoId ? posts.find((p) => p.id === alsoId) : undefined;
   const sending = post?.status === 'publishing' || also?.status === 'publishing';
@@ -58,6 +61,23 @@ export function Published({ postId, alsoId }: { postId: string; alsoId?: string 
   const when = post.publishedAt ? new Date(post.publishedAt) : null;
   const story = post.kind === 'story';
 
+  /** Renvoie la même publication, seulement sur le réseau en échec (jamais un nouveau post). */
+  async function retry() {
+    if (!post) return;
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      const results = await retryPublication(post.id);
+      // Les réseaux déjà en ligne restent tels quels ; les autres passent « en cours ».
+      const publications = post.publications.map((p) => results.find((r) => r.platform === p.platform && p.status !== 'published') ?? p);
+      upsertPost({ ...post, status: statusAfterPublish(publications), publications });
+    } catch (e) {
+      setRetryError(e instanceof FriendlyError ? e.message : 'Le nouvel essai n\'a pas pu partir. Vérifiez votre connexion et réessayez.');
+    } finally {
+      setRetrying(false);
+    }
+  }
+
   return (
     <ScrollView contentContainerStyle={{ padding: 24, gap: 18, alignItems: 'stretch', paddingTop: 48 }}>
       <View style={{ alignItems: 'center', gap: 16 }}>
@@ -91,7 +111,8 @@ export function Published({ postId, alsoId }: { postId: string; alsoId?: string 
         <Notice tone="orange" title="Bientôt disponible" text="Dès que le compte Meta de Vitrine sera configuré et vos réseaux connectés, ce bouton publiera pour de vrai." />
       )}
 
-      {!allOk && !notConfigured && <Button title="Réessayer" kind="secondary" onPress={() => go(again(post))} />}
+      {retryError ? <Notice tone="red" title="Pas encore" text={retryError} /> : null}
+      {!allOk && !notConfigured && <Button title={someOk ? `Réessayer sur ${pubs.filter((p) => p.status !== 'published').map((p) => (p.platform === 'instagram' ? 'Instagram' : 'Facebook')).join(' et ')}` : 'Réessayer'} kind="secondary" loading={retrying} onPress={retry} />}
       <Button title="Retour à l'accueil" onPress={() => go({ name: 'home' })} />
     </ScrollView>
   );

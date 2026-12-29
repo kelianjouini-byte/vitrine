@@ -598,6 +598,16 @@ export async function publishPost(input: PublishInput): Promise<PublicationResul
   return res.publications;
 }
 
+/**
+ * « Réessayer » après un échec : le serveur renvoie la même publication (post, Reel ou story)
+ * avec ce qu'il a déjà enregistré. Ce qui est déjà en ligne ne repart jamais (pas de doublon).
+ */
+export async function retryPublication(postId: string): Promise<PublicationResult[]> {
+  requireBackend();
+  const res = await callFunction<{ publications: PublicationResult[] }>('publish-post', { action: 'retry', post_id: postId, background: true });
+  return res.publications;
+}
+
 /** Likes, commentaires, vues et personnes touchées des posts publiés (90 derniers jours), lus chez Meta. */
 export async function fetchPostStats(): Promise<StatsMap> {
   if (!supabase) return {};

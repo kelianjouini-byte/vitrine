@@ -87,8 +87,8 @@ export async function publishSavedPost(opts: {
     const videoUrl = signed?.signedUrl ?? '';
     return finish(() => sendToNetworks({
       db, businessId, postId: post.id, platforms, idempotencyKey: key, mediaError: videoUrl ? null : 'La vidéo est introuvable.',
-      send: (platform, account, token) => platform === 'instagram'
-        ? publishInstagramReel(account.account_id, token, videoUrl, fullText)
+      send: (platform, account, token, again) => platform === 'instagram'
+        ? publishInstagramReel(account.account_id, token, videoUrl, fullText, again)
         : publishFacebookReel(account.page_id ?? account.account_id, token, videoUrl, fullText),
     }), platforms, opts.background);
   }
@@ -100,8 +100,8 @@ export async function publishSavedPost(opts: {
 
   return finish(() => sendToNetworks({
     db, businessId, postId: post.id, platforms, idempotencyKey: key, mediaError,
-    send: (platform, account, token) => platform === 'instagram'
-      ? publishInstagram(account.account_id, token, imageUrls, fullText)
+    send: (platform, account, token, again) => platform === 'instagram'
+      ? publishInstagram(account.account_id, token, imageUrls, fullText, again)
       : publishFacebook(account.page_id ?? account.account_id, token, imageUrls, fullText),
   }), platforms, opts.background);
 }
@@ -133,4 +133,27 @@ export async function publishSavedStory(opts: {
       ? publishInstagramStory(account.account_id, token, media)
       : publishFacebookStory(account.page_id ?? account.account_id, token, media),
   }), platforms, opts.background);
+}
+
+/**
+ * « Réessayer » après un échec : on renvoie LA MÊME publication, avec ce qui est déjà enregistré
+ * (texte, photos ou vidéo, réseaux, clé anti-doublon). Ce qui est déjà en ligne ne repart jamais.
+ */
+export async function retrySavedPublication(opts: { db: SupabaseClient; businessId: string; postId: string; background?: boolean }): Promise<PublicationResult[]> {
+  const { db, businessId, postId } = opts;
+  const { data: post } = await db.from('posts').select('*').eq('id', postId).eq('business_id', businessId).maybeSingle();
+  if (!post) throw new HttpError(404, 'not_found', 'Publication introuvable.');
+  const { data: pubs } = await db.from('post_publications').select('platform, idempotency_key').eq('post_id', post.id);
+  if (!pubs?.length) throw new HttpError(400, 'nothing_to_retry', 'Cette publication n\'a encore jamais été envoyée.');
+  const saved = (Array.isArray(post.platforms) ? post.platforms : []) as Platform[];
+  const platforms = (saved.length ? saved : pubs.map((p: { platform: Platform }) => p.platform)).filter((p) => p === 'instagram' || p === 'facebook');
+  const key = pubs[0].idempotency_key as string;
+  if (post.kind === 'story') {
+    if (!post.image_url) throw new HttpError(400, 'bad_media', 'La story est introuvable.');
+    return publishSavedStory({ db, businessId, postId: post.id, path: post.image_url, kind: post.media_type === 'video' ? 'video' : 'photo', platforms, key, background: opts.background });
+  }
+  return publishSavedPost({
+    db, businessId, postId: post.id, platforms, paths: [], key, background: opts.background,
+    caption: post.instagram_caption ?? '', hashtags: post.hashtags ?? [],
+  });
 }
