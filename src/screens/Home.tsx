@@ -267,7 +267,7 @@ export function Home({ open = false }: { open?: boolean } = {}) {
         <IconTile><BulbIcon size={24} color={colors.green} /></IconTile>
         <View style={{ flex: 1 }} accessible accessibilityLabel="Je ne sais pas quoi poster : voir 3 idées">
           <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700', fontFamily: fonts.body }}>Je ne sais pas quoi poster</Text>
-          <Text style={{ color: colors.textSoft, fontSize: 15, fontFamily: fonts.body }}>Vitrine vous propose 3 idées de photos</Text>
+          <Text style={{ color: colors.textSoft, fontSize: 15, fontFamily: fonts.body }}>3 idées de photos</Text>
         </View>
         <Chevron />
       </Card>
@@ -329,8 +329,8 @@ export function Home({ open = false }: { open?: boolean } = {}) {
             </View>
             <Body soft size={15}>
               {isHoliday
-                ? (answer ? `Vous êtes ${answer.open ? 'ouvert' : 'fermé'} : prévenez vos clients la veille, Vitrine prépare le post.` : 'Êtes-vous ouvert ce jour‑là ? Dites-le à Vitrine, on prévient vos clients.')
-                : `${next.strategy} Vitrine s'occupe de votre publication.`}
+                ? (answer ? `Vous êtes ${answer.open ? 'ouvert' : 'fermé'} : on prévient vos clients.` : 'Êtes-vous ouvert ce jour‑là ?')
+                : next.strategy}
             </Body>
             <Text style={{ color: colors.green, fontWeight: '700', fontSize: 16, fontFamily: fonts.body }}>{isHoliday && !answer ? 'Répondre ›' : 'Découvrir ›'}</Text>
           </Card>

@@ -151,3 +151,7 @@ export const PostIcon = ({ size, color = '#fff' }: P) => (
 export const UndoIcon = ({ size, color = '#000' }: P) => (
   <S size={size}><Path d="M9 14 4 9l5-5" {...st(color)} /><Path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" {...st(color)} /></S>
 );
+/** Téléphone (réglage « Mon téléphone »). */
+export const PhoneIcon = ({ size, color = '#000' }: P) => (
+  <S size={size}><Rect x={7} y={3} width={10} height={18} rx={2.5} {...st(color)} /><Path d="M11 17.5h2" {...st(color)} /></S>
+);

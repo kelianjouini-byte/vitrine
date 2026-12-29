@@ -247,14 +247,14 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
               founder={o.id === 'founder' ? founder : null} normalCents={monthlyCents} onPress={() => setChoice(o.id)}
             />
           ))}
-          <Body soft size={15}>Tout est compris : les textes écrits par l'IA, la publication sur Instagram et Facebook, les fêtes de votre métier, le planning et le bilan du mois.</Body>
+          <Body soft size={15}>Tout compris : textes, publication Instagram et Facebook, planning, bilan du mois.</Body>
           {founder?.eligible && annualCents ? (
             <Body soft size={15}>{`Une fois les places fondateur parties : ${euros(monthlyCents)} par mois sans engagement, ou ${euros(annualCents)} par mois avec un engagement d'un an.`}</Body>
           ) : null}
           {team && (
             <>
               <Label>Une grande équipe ?</Label>
-              <OfferCard key={team.id} offer={team} selected={chosen.id === team.id} saving={0} normalCents={monthlyCents} normalTexts={offers.find((o) => o.id === 'monthly')?.aiTexts} advised={bigTeam} onPress={() => setChoice(team.id)} />
+              <OfferCard key={team.id} offer={team} selected={chosen.id === team.id} saving={0} normalCents={monthlyCents} advised={bigTeam} onPress={() => setChoice(team.id)} />
             </>
           )}
 
@@ -318,8 +318,8 @@ export function Offers({ payment, blocked }: { payment?: 'ok' | 'annule'; blocke
   );
 }
 
-function OfferCard({ offer, selected, saving, founder, normalCents, normalTexts = 150, advised, onPress }: {
-  offer: Offer; selected: boolean; saving: number; founder?: FounderOffer | null; normalCents: number; normalTexts?: number; advised?: boolean; onPress: () => void;
+function OfferCard({ offer, selected, saving, founder, normalCents, advised, onPress }: {
+  offer: Offer; selected: boolean; saving: number; founder?: FounderOffer | null; normalCents: number; advised?: boolean; onPress: () => void;
 }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }}>
@@ -348,20 +348,20 @@ function OfferCard({ offer, selected, saving, founder, normalCents, normalTexts 
         <Body soft size={15}>
           {founder
             ? 'Sans engagement. Ce prix reste le vôtre tant que vous restez abonné.'
-            : offer.commitmentMonths ? `Engagement ${offer.commitmentMonths === 12 ? "d'un an" : `de ${offer.commitmentMonths} mois`}, payé chaque mois.` : 'Sans engagement. Vous arrêtez quand vous voulez.'}
+            : offer.commitmentMonths ? `Engagement ${offer.commitmentMonths === 12 ? "d'un an" : `de ${offer.commitmentMonths} mois`}, payé chaque mois.` : 'Sans engagement.'}
         </Body>
-        {offer.id === 'team' && <Body soft size={15}>{`Pour une grande boutique avec beaucoup d'employés : supérette, grande surface, franchise. La différence : ${offer.aiTexts} textes par mois au lieu de ${normalTexts}, pour que toute l'équipe puisse publier.`}</Body>}
+        {offer.id === 'team' && <Body soft size={15}>Pour les grandes boutiques avec beaucoup d'employés.</Body>}
         <Body size={15} style={{ fontWeight: '600' }}>{aiTextsLine(offer.aiTexts, offer.id === 'team')}</Body>
-        {offer.extraShopCents > 0 && offer.id !== 'team' && <Body soft size={15}>Plusieurs boutiques : {euros(offer.extraShopCents)} par mois pour chaque boutique en plus.</Body>}
+        {offer.extraShopCents > 0 && offer.id !== 'team' && <Body soft size={15}>+ {euros(offer.extraShopCents)} par mois par boutique en plus</Body>}
       </Card>
     </Pressable>
   );
 }
 
-/** « 150 textes écrits par l'IA chaque mois (environ 5 par jour). Jusqu'à 5 employés compris. » */
+/** « 150 textes par mois · 5 employés compris » */
 function aiTextsLine(n: number, bigTeam = false): string {
   // Offre normale : jusqu'à 5 employés (règle de Kelian). Vitrine Équipe : toute l'équipe.
-  return `${n} textes écrits par l'IA chaque mois (environ ${Math.round(n / 30)} par jour). ${bigTeam ? 'Toute votre équipe est comprise.' : "Jusqu'à 5 employés compris."}`;
+  return `${n} textes par mois · ${bigTeam ? "toute l'équipe comprise" : '5 employés compris'}`;
 }
 
 /**

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, Switch, View } from 'react-native';
-import { Body, Button, Card, Chevron, Chip, ClosedDaysPicker, Field, IconTile, Label, Notice, Title, BackButton } from '../components/ui';
-import { BackIcon, PeopleIcon, PersonIcon, PlusIcon, StoreIcon } from '../components/icons';
+import { Body, Button, Card, Chevron, Chip, ClosedDaysPicker, Field, Fold, IconTile, Label, Notice, Title, BackButton } from '../components/ui';
+import { BackIcon, ClockIcon, LockIcon, PeopleIcon, PersonIcon, PhoneIcon, PlusIcon, StoreIcon } from '../components/icons';
 import { NetworkCards } from '../components/NetworkCards';
 import { IdentityFields, type Identity } from '../components/IdentityFields';
 import { colors } from '../lib/theme';
@@ -46,7 +46,7 @@ export function Settings() {
             <IconTile size={44}><PersonIcon size={24} color={colors.green} /></IconTile>
             <View style={{ flex: 1, gap: 2 }}>
               <Body style={{ fontWeight: '700' }}>{people ? `${people + 1} personnes dans l'équipe` : 'Ajouter un employé'}</Body>
-              <Body soft size={15}>Vos employés préparent les posts, vous les validez. Gratuit.</Body>
+              <Body soft size={15}>Ils préparent, vous validez. Gratuit.</Body>
             </View>
             <Chevron />
           </Card>
@@ -78,7 +78,7 @@ export function Settings() {
         <IconTile size={44}><PeopleIcon size={24} color={colors.green} /></IconTile>
         <View style={{ flex: 1, gap: 2 }}>
           <Body style={{ fontWeight: '700' }}>Recommander Vitrine à un commerçant</Body>
-          <Body soft size={15}>À vos collègues commerçants que vous connaissez. Votre code, un message tout prêt et des cartes à donner.</Body>
+          <Body soft size={15}>Votre code et un message tout prêt.</Body>
         </View>
         <Chevron />
       </Card>
@@ -86,21 +86,25 @@ export function Settings() {
       <Label>Mes réseaux</Label>
       <NetworkCards />
 
-      <Label>Carte d'identité de la boutique</Label>
-      <IdentityCard />
+      {/* Le reste est replié : une ligne chacun, on ouvre seulement ce qu'on veut changer (Kelian, 29 déc. 2026). */}
+      <Label>Plus de réglages</Label>
+      <Fold icon={<StoreIcon size={22} color={colors.green} />} title="Ce que l'IA sait de ma boutique" summary="Produits, clients, points forts">
+        <IdentityCard />
+      </Fold>
 
-      {!business?.mainBusinessId && <>
-        <Label>Mon numéro de téléphone</Label>
-        <PhoneCard />
+      {!business?.mainBusinessId && (
+        <Fold icon={<PhoneIcon size={22} color={colors.green} />} title="Mon téléphone" summary={b.phone || 'À ajouter'}>
+          <PhoneCard />
+        </Fold>
+      )}
       </>}
-      </>}
+      {!isPatron && <Label>Plus de réglages</Label>}
 
-      <DailyNudge />
-
-      <Label>Rappels avant les fêtes</Label>
-      <Card style={{ gap: 14 }}>
+      <Fold icon={<ClockIcon size={22} color={colors.green} />} title="Mes rappels" summary={remindersSummary(prefs)}>
+        <DailyNudge />
+        <View style={{ height: 1, backgroundColor: 'rgba(36,51,43,0.08)' }} />
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Body style={{ flex: 1, fontWeight: '600' }}>Recevoir les rappels</Body>
+          <Body style={{ flex: 1, fontWeight: '600' }}>Avant chaque fête</Body>
           <Switch value={prefs.enabled} onValueChange={(v) => setPrefs({ ...prefs, enabled: v })} trackColor={{ true: colors.green, false: '#C9D1CB' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} />
         </View>
         {prefs.enabled && (
@@ -116,53 +120,42 @@ export function Settings() {
           </>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Body style={{ fontWeight: '600' }}>Le lundi : 3 idées pour votre semaine</Body>
-            <Body soft size={15}>Un petit rappel avec des idées de photos.</Body>
-          </View>
+          <Body style={{ flex: 1, fontWeight: '600' }}>Le lundi : 3 idées</Body>
           <Switch value={prefs.weeklyIdeas !== false} onValueChange={(v) => setPrefs({ ...prefs, weeklyIdeas: v })} trackColor={{ true: colors.green, false: '#C9D1CB' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Body style={{ fontWeight: '600' }}>Le planning : l'idée du jour</Body>
-            <Body soft size={15}>Les jours de post ou de story, et quand un post préparé est prêt.</Body>
-          </View>
+          <Body style={{ flex: 1, fontWeight: '600' }}>L'idée du jour du planning</Body>
           <Switch value={prefs.planReminders !== false} onValueChange={(v) => setPrefs({ ...prefs, planReminders: v })} trackColor={{ true: colors.green, false: '#C9D1CB' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Body style={{ fontWeight: '600' }}>Le 1er du mois : votre bilan</Body>
-            <Body soft size={15}>Un petit rappel quand le bilan du mois est prêt.</Body>
-          </View>
+          <Body style={{ flex: 1, fontWeight: '600' }}>Le 1er du mois : mon bilan</Body>
           <Switch value={prefs.monthlyReport !== false} onValueChange={(v) => setPrefs({ ...prefs, monthlyReport: v })} trackColor={{ true: colors.green, false: '#C9D1CB' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} />
         </View>
         {people > 0 || !isPatron ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ flex: 1 }}>
-              <Body style={{ fontWeight: '600' }}>Sons des points</Body>
-              <Body soft size={15}>Un petit « ting » quand les points de l'équipe montent.</Body>
-            </View>
+            <Body style={{ flex: 1, fontWeight: '600' }}>Sons des points</Body>
             <Switch value={prefs.sounds !== false} onValueChange={(v) => setPrefs({ ...prefs, sounds: v })} trackColor={{ true: colors.green, false: '#C9D1CB' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} accessibilityLabel="Sons des points" />
           </View>
         ) : null}
-        {!notificationsSupported && <Notice tone="orange" title="Sur la version internet, les rappels n'arrivent pas encore" text="Ils arriveront avec l'application Vitrine à installer sur votre téléphone. En attendant, ouvrez Vitrine de temps en temps : l'accueil et le planning vous disent quoi publier." />}
-      </Card>
+        {!notificationsSupported && <Notice tone="orange" title="Sur internet, les rappels n'arrivent pas encore" text="Ils arriveront avec l'application à installer sur votre téléphone." />}
+      </Fold>
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Body style={{ fontWeight: '600' }}>Décorations de fêtes</Body>
-          <Body soft size={15}>Une petite touche sur l'accueil à Noël, à Pâques, à Halloween... Elle change toute seule selon la date.</Body>
+          <Body soft size={15}>Noël, Pâques, Halloween...</Body>
         </View>
         <Switch value={prefs.seasonDecor !== false} onValueChange={(v) => setPrefs({ ...prefs, seasonDecor: v })} trackColor={{ true: colors.green, false: '#C9D1CB' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} accessibilityLabel="Décorations de fêtes" />
       </Card>
 
-      <Label>Mes données</Label>
-      <Body soft size={15}>Vos photos et vos textes vous appartiennent. Vous pouvez tout supprimer à tout moment : votre boutique, vos posts et vos connexions.</Body>
-      <DeleteAccount />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
-        <Button title="Confidentialité" kind="ghost" onPress={() => Linking.openURL(`${LEGAL_SITE}/confidentialite/`)} />
-        <Button title="Conditions d'utilisation" kind="ghost" onPress={() => Linking.openURL(`${LEGAL_SITE}/conditions/`)} />
-      </View>
+      <Fold icon={<LockIcon size={22} color={colors.green} />} title="Mes données" summary="Supprimer mon compte">
+        <Body soft size={15}>Vos photos et vos textes vous appartiennent. Vous pouvez tout supprimer à tout moment.</Body>
+        <DeleteAccount />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+          <Button title="Confidentialité" kind="ghost" onPress={() => Linking.openURL(`${LEGAL_SITE}/confidentialite/`)} />
+          <Button title="Conditions d'utilisation" kind="ghost" onPress={() => Linking.openURL(`${LEGAL_SITE}/conditions/`)} />
+        </View>
+      </Fold>
     </ScrollView>
   );
 }
@@ -193,12 +186,12 @@ function IdentityCard() {
   }
 
   return (
-    <Card style={{ gap: 14 }}>
-      <Body soft size={15}>Plus l'IA connaît votre boutique, plus ses textes et ses idées vous ressemblent.</Body>
+    <View style={{ gap: 14 }}>
+      <Body soft size={15}>Plus l'IA vous connaît, plus ses textes vous ressemblent.</Body>
       <IdentityFields value={form} onChange={(v) => { setForm(v); setStatus(null); }} />
       {status && <Notice tone={status.ok ? 'green' : 'red'} title={status.text} />}
       <Button title="Enregistrer" loading={saving} disabled={!changed} onPress={submit} />
-    </Card>
+    </View>
   );
 }
 
@@ -230,11 +223,11 @@ function PhoneCard() {
   }
 
   return (
-    <Card style={{ gap: 14 }}>
+    <View style={{ gap: 14 }}>
       <Field label="Votre téléphone" value={phone} onChangeText={(v) => { setPhone(v); setStatus(null); }} placeholder="Ex. : 06 12 34 56 78" keyboardType="phone-pad" autoComplete="tel" error={phone.trim().length >= 10 ? error : ''} hint="Seule l'équipe Vitrine le voit, pour vous aider si besoin. Jamais publié." />
       {status && <Notice tone={status.ok ? 'green' : 'red'} title={status.text} />}
       <Button title="Enregistrer" loading={saving} disabled={!changed || Boolean(error) || !phone.trim()} onPress={submit} />
-    </Card>
+    </View>
   );
 }
 
@@ -340,6 +333,12 @@ function Shops() {
 }
 
 /** « Le petit rappel du jour » : oui / non, heure du rappel, jours de fermeture. */
+/** Résumé du volet « Mes rappels » quand il est fermé. */
+function remindersSummary(prefs: ReturnType<typeof useApp>['prefs']): string {
+  if (prefs.dailyNudge === false) return prefs.enabled ? 'Avant chaque fête' : 'Aucun rappel';
+  return `Tous les jours à ${nudgeHour(prefs)} h`;
+}
+
 function DailyNudge() {
   const { business, prefs, setPrefs, saveBusiness, isPatron } = useApp();
   const b = business!;
@@ -347,12 +346,11 @@ function DailyNudge() {
   const hour = nudgeHour(prefs);
   return (
     <>
-      <Label>Le petit rappel du jour</Label>
-      <Card style={{ gap: 14 }}>
+      <View style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <Body style={{ fontWeight: '600' }}>Me rappeler de publier</Body>
-            <Body soft size={15}>Un petit message chaque jour où vous êtes ouvert, pour penser à poster. Rien si vous avez déjà posté.</Body>
+            <Body soft size={15}>Chaque jour ouvert, sauf si c'est déjà fait.</Body>
           </View>
           <Switch value={on} onValueChange={(v) => setPrefs({ ...prefs, dailyNudge: v })} trackColor={{ true: colors.green, false: '#C9D1CB' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} accessibilityLabel="Me rappeler de publier" />
         </View>
@@ -364,13 +362,13 @@ function DailyNudge() {
             </View>
             {isPatron && (
               <>
-                <Body soft size={15}>Les jours où vous êtes fermé (pas de rappel)</Body>
+                <Body soft size={15}>Jours de fermeture (pas de rappel)</Body>
                 <ClosedDaysPicker value={b.closedDays ?? []} onChange={(next) => saveBusiness({ ...b, closedDays: next })} />
               </>
             )}
           </>
         )}
-      </Card>
+      </View>
     </>
   );
 }
