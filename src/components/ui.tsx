@@ -299,3 +299,14 @@ export function PostThumb({ post, width, height }: { post: Post; width: number; 
     </View>
   );
 }
+
+/** Pastille rouge avec un chiffre (posts à valider, nouveaux j'aime…). Sans chiffre : simple point rouge. */
+export function CountBadge({ n, label }: { n?: number; label?: string }) {
+  return n ? (
+    <View accessibilityLabel={label} style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: '#D93B30', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
+      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800', fontFamily: fonts.body }}>{n > 9 ? '9+' : n}</Text>
+    </View>
+  ) : (
+    <View accessibilityLabel={label} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: '#D93B30' }} />
+  );
+}

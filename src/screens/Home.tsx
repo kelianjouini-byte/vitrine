@@ -236,6 +236,9 @@ export function Home({ open = false }: { open?: boolean } = {}) {
         </View>
       )}
 
+      {/* Les vues du mois et les nouveautés : un appui ouvre l'onglet « Bilan ». */}
+      <MonthReportCard />
+
       {scheduled && !scheduledDue && scheduledCard}
 
       {/* Employé : son niveau. Tout le monde : l'objectif commun de l'équipe (pas de classement). */}
@@ -337,29 +340,16 @@ export function Home({ open = false }: { open?: boolean } = {}) {
         </View>
       )}
 
-      <View style={{ gap: 10 }}>
-        <Label>Ce mois-ci</Label>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={{ flex: 1 }}><MonthReportCard /></View>
-          {isPatron && connected > 0 && <View style={{ flex: 1 }}>
-            {/* Pas de « 0/2 » décourageant : tant que tout n'est pas connecté, on propose de le faire. */}
-            <Card onPress={() => go({ name: 'settings' })} style={{ gap: 6 }}>
-              {connected >= 2 ? (
-                <>
-                  <IconTile size={40}><CheckIcon size={20} color={colors.green} /></IconTile>
-                  <Body style={{ fontWeight: '700' }}>Instagram et Facebook connectés</Body>
-                </>
-              ) : (
-                <>
-                  <IconTile size={40} tone="orange"><LinkIcon size={20} color={colors.orangeText} /></IconTile>
-                  <Body style={{ fontWeight: '700' }}>{connected === 0 ? 'Connecter Instagram et Facebook' : 'Connecter mon 2e réseau'}</Body>
-                  <Text style={{ color: colors.green, fontWeight: '700', fontSize: 16, fontFamily: fonts.body }}>Connecter ›</Text>
-                </>
-              )}
-            </Card>
-          </View>}
-        </View>
-      </View>
+      {/* Pas de « 0/2 » décourageant : tant que tout n'est pas connecté, on propose de le faire. */}
+      {isPatron && connected > 0 && (
+        <Card onPress={() => go({ name: 'settings' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          {connected >= 2
+            ? <IconTile size={44}><CheckIcon size={22} color={colors.green} /></IconTile>
+            : <IconTile size={44} tone="orange"><LinkIcon size={22} color={colors.orangeText} /></IconTile>}
+          <Body style={{ fontWeight: '700', flex: 1 }}>{connected >= 2 ? 'Instagram et Facebook connectés' : 'Connecter mon 2e réseau'}</Body>
+          <Chevron />
+        </Card>
+      )}
     </Animated.ScrollView>
     </DecorScroll.Provider>
   );

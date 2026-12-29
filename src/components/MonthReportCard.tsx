@@ -1,42 +1,47 @@
-import React from 'react';
-import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Body, Card, IconTile, Title } from './ui';
-import { ChartUpIcon } from './icons';
+import React, { useMemo } from 'react';
+import { Text, View } from 'react-native';
+import { Body, Card, Chevron, CountBadge, IconTile, Title } from './ui';
+import { ChartUpIcon, EyeIcon } from './icons';
 import { colors, fonts } from '../lib/theme';
 import { useApp } from '../lib/store';
-import { monthOf, postsOfMonth, storiesOfMonth } from '../lib/report';
+import { addMonths, monthOf, postsOfMonth, storiesOfMonth } from '../lib/report';
+import { formatCount, newsBadge, viewsOf, viewsTrend } from '../lib/stats';
 
 /**
- * Carte « Mon bilan » de l'accueil : le vrai nombre de posts publiés ce mois-ci.
- * L'icône qui monte est décorative (ce n'est pas une courbe de données).
- * Plus tard, quand Meta sera branché, le chiffre deviendra le nombre de vues.
+ * Petite carte « Mon bilan » de l'accueil : les vraies vues du mois (Instagram + Facebook), la hausse
+ * par rapport au mois d'avant, et une pastille rouge quand il y a de nouveaux j'aime ou commentaires.
+ * Un appui ouvre l'onglet « Bilan ». Sans chiffre de Meta : le nombre de posts du mois (jamais de vue inventée).
  */
-export function MonthReportCard({ style }: { style?: StyleProp<ViewStyle> }) {
-  const { posts, go } = useApp();
-  const count = postsOfMonth(posts, monthOf(new Date())).length;
-  const stories = storiesOfMonth(posts, monthOf(new Date())).length;
+export function MonthReportCard() {
+  const { posts, stats, news, go } = useApp();
+  const { views, trend, count } = useMemo(() => {
+    const month = monthOf(new Date());
+    const of = (m: typeof month) => [...postsOfMonth(posts, m), ...storiesOfMonth(posts, m)];
+    const now = viewsOf(of(month), stats);
+    return { views: now, trend: viewsTrend(now, viewsOf(of(addMonths(month, -1)), stats)), count: postsOfMonth(posts, month).length };
+  }, [posts, stats]);
+  const fresh = newsBadge(news);
+  const main = views !== null ? `${formatCount(views)}` : count > 0 ? String(count) : null;
+  const unit = views !== null ? (views > 1 ? 'vues' : 'vue') : count > 1 ? 'posts' : 'post';
   return (
-    <Card onPress={() => go({ name: 'report' })} style={[{ gap: 6 }, style]}>
-      {count + stories === 0 ? (
-        // Pas de « 0 » mis en avant en début de mois : on invite à ouvrir le bilan.
-        <>
-          <IconTile size={40}><ChartUpIcon size={20} color={colors.green} /></IconTile>
-          <Body style={{ fontWeight: '700' }}>Mon bilan du mois</Body>
-        </>
-      ) : (
-        <>
-          <View
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
-            accessible
-            accessibilityLabel={`Mon bilan : ${count} ${count > 1 ? 'posts' : 'post'}${stories ? ` et ${stories} ${stories > 1 ? 'stories' : 'story'}` : ''} ce mois-ci. Toucher pour ouvrir.`}
-          >
-            <Title size={30}>{count}</Title>
-            <IconTile size={34}><ChartUpIcon size={20} color={colors.green} /></IconTile>
-          </View>
-          <Body soft size={15}>{count > 1 ? 'posts ce mois-ci' : 'post ce mois-ci'}{stories ? ` · ${stories} ${stories > 1 ? 'stories' : 'story'}` : ''}</Body>
-        </>
-      )}
-      <Text style={{ color: colors.green, fontWeight: '700', fontSize: 16, fontFamily: fonts.body }}>Mon bilan ›</Text>
+    <Card onPress={() => go({ name: 'report' })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <IconTile size={48}>{views !== null ? <EyeIcon size={24} color={colors.green} /> : <ChartUpIcon size={24} color={colors.green} />}</IconTile>
+      <View style={{ flex: 1 }} accessible accessibilityLabel={main ? `Mon bilan : ${main} ${unit} ce mois-ci${trend ? `, ${trend} par rapport au mois dernier` : ''}.` : 'Mon bilan du mois'}>
+        {main ? (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Title size={30}>{main}</Title>
+              <Body style={{ fontWeight: '700' }} size={18}>{unit}</Body>
+            </View>
+            <Body soft size={15}>ce mois-ci{trend ? ' · ' : ''}{trend ? <Text style={{ color: colors.greenDark, fontWeight: '800', fontFamily: fonts.body }}>{trend}</Text> : null}</Body>
+          </>
+        ) : (
+          // Pas de « 0 » mis en avant en début de mois : on invite à ouvrir le bilan.
+          <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700', fontFamily: fonts.body }}>Mon bilan du mois</Text>
+        )}
+      </View>
+      {fresh > 0 && <CountBadge n={fresh} label={`${fresh} nouveaux j'aime et commentaires`} />}
+      <Chevron />
     </Card>
   );
 }

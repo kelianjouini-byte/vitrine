@@ -13,7 +13,7 @@ import { AppState as RNAppState, Platform } from 'react-native';
 import type { Business, NotificationPrefs, Post, PostIdea, SocialConnection } from './types';
 import type { Captured, RawPhoto } from './photo';
 import type { Month } from './report';
-import type { StatsMap } from './stats';
+import { newsSince, seenOf, type News, type SeenStats, type StatsMap } from './stats';
 
 export type Route =
   /** openAt : ouvert par le rappel du jour, le choix Photo / Vidéo s'affiche tout de suite. */
@@ -45,7 +45,7 @@ export type Route =
   | { name: 'shopAdd' }
   | { name: 'connect'; justAdded?: boolean };
 
-export const TAB_ROUTES = ['home', 'planning', 'posts'] as const;
+export const TAB_ROUTES = ['home', 'planning', 'posts', 'report'] as const;
 /** Onglet « Mes employés » : seulement pour un patron qui a des employés ou plusieurs boutiques. */
 export const TEAM_TAB = 'team';
 
@@ -78,6 +78,12 @@ interface AppState {
   /** Likes, commentaires, vues des posts publiés (lus chez Instagram et Facebook). Vide sans connexion. */
   stats: StatsMap;
   refreshStats: () => Promise<void>;
+  /** Ce qui a bougé sur les réseaux depuis la dernière visite de « Mon bilan » (pastille rouge). */
+  news: News;
+  /** Le commerçant a vu ses chiffres (il quitte « Mon bilan ») : la pastille s'éteint. */
+  markStatsSeen: () => void;
+  /** Il y a un écran derrière celui-ci (sinon c'est un onglet ouvert depuis la barre du bas). */
+  hasBack: boolean;
   /** Équipe et boutiques (null : pas de serveur, ou pas encore lu). */
   team: TeamContext | null;
   refreshTeam: () => Promise<void>;
@@ -109,11 +115,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
   const [billing, setBilling] = useState<BillingStatus | null>(null);
   const [stats, setStats] = useState<StatsMap>({});
+  // Chiffres déjà vus (gardés sur le téléphone, boutique par boutique). null : jamais encore vus.
+  const [seen, setSeen] = useState<SeenStats | null>(null);
 
   const refreshStats = useCallback(async () => {
     if (!isBackendConfigured) return;
     try { setStats(await fetchPostStats()); } catch { /* hors ligne ou pas connecté : on garde les derniers chiffres */ }
   }, []);
+  const statsRef = useRef(stats);
+  statsRef.current = stats;
+  const markStatsSeen = useCallback(() => {
+    const snap = seenOf(statsRef.current);
+    if (!Object.keys(snap).length) return;
+    setSeen(snap);
+    save(k('seenStats'), snap);
+  }, []);
+  // 1ers chiffres reçus sur ce téléphone : ils servent de point de départ (aucun « nouveau » inventé d'un coup).
+  useEffect(() => { if (seen === null && Object.keys(stats).length) markStatsSeen(); }, [stats, seen, markStatsSeen]);
+  const news = useMemo(() => newsSince(stats, seen), [stats, seen]);
   const [team, setTeam] = useState<TeamContext | null>(null);
   // Boutique ouverte : lue au démarrage, avant tout le reste (les données de chaque boutique sont rangées à part).
   const shopRef = useRef<ShopRef | null>(null);
@@ -167,6 +186,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setPosts(await load<Post[]>(k('posts'), []));
       setPrefsState(await load('prefs', DEFAULT_PREFS));
       setPlanChoices(await load<PlanChoices>(k('planChoices'), {}));
+      setSeen(await load<SeenStats | null>(k('seenStats'), null));
       // On affiche l'app tout de suite ; l'état des réseaux arrive juste après.
       setReady(true);
       // Personne n'est encore connecté (1re visite) : rien à demander au serveur, la connexion s'en chargera.
@@ -197,7 +217,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (data?.route === 'planDay' && typeof data.day === 'string') setStack([{ name: 'planning' }, { name: 'planDay', day: data.day }]);
     if (data?.route === 'report') {
       const [y, m] = String(data.month ?? '').split('-').map(Number);
-      setStack([{ name: 'home' }, { name: 'report', month: y && m ? { year: y, month: m - 1 } : undefined }]);
+      setStack([{ name: 'report', month: y && m ? { year: y, month: m - 1 } : undefined }]);
     }
   }), []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
@@ -253,6 +273,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (changed) {
       setPosts(await load<Post[]>(k('posts'), []));
       setPlanChoices(await load<PlanChoices>(k('planChoices'), {}));
+      setSeen(await load<SeenStats | null>(k('seenStats'), null));
     }
   }, []);
 
@@ -348,6 +369,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPosts([]);
     setPrefsState(DEFAULT_PREFS);
     setPlanChoices({});
+    setSeen(null);
     setBilling(null);
     setTeam(null);
     teamRef.current = null;
@@ -362,8 +384,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const canPublish = !team || team.canPublish;
 
   const value = useMemo<AppState>(
-    () => ({ ready, business, posts, prefs, connections, route: stack[stack.length - 1], teamTab, go, replace, back, saveBusiness, upsertPost, planChoices, setDayChoice, setPrefs, refreshConnections, resetAll, syncPosts, restoreFromServer, billing, refreshBilling, team, refreshTeam, switchShop, isPatron, canPublish, stats, refreshStats }),
-    [ready, business, posts, prefs, connections, stack, teamTab, go, replace, back, saveBusiness, upsertPost, planChoices, setDayChoice, setPrefs, refreshConnections, resetAll, syncPosts, restoreFromServer, billing, refreshBilling, team, refreshTeam, switchShop, isPatron, canPublish, stats, refreshStats],
+    () => ({ ready, business, posts, prefs, connections, route: stack[stack.length - 1], teamTab, go, replace, back, saveBusiness, upsertPost, planChoices, setDayChoice, setPrefs, refreshConnections, resetAll, syncPosts, restoreFromServer, billing, refreshBilling, team, refreshTeam, switchShop, isPatron, canPublish, stats, refreshStats, news, markStatsSeen, hasBack: stack.length > 1 }),
+    [ready, business, posts, prefs, connections, stack, teamTab, go, replace, back, saveBusiness, upsertPost, planChoices, setDayChoice, setPrefs, refreshConnections, resetAll, syncPosts, restoreFromServer, billing, refreshBilling, team, refreshTeam, switchShop, isPatron, canPublish, stats, refreshStats, news, markStatsSeen],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

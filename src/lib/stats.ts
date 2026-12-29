@@ -75,3 +75,46 @@ export function statsLine(s: Stats): string {
   if (s.views !== null) parts.push(`${formatCount(s.views)} ${s.views > 1 ? 'vues' : 'vue'}`);
   return parts.join(' · ');
 }
+
+/**
+ * Chiffres déjà vus par le commerçant : posts -> j'aime, commentaires, vues (Instagram + Facebook réunis).
+ * Gardé sur le téléphone quand il quitte « Mon bilan » : la pastille rouge ne montre que ce qui a bougé depuis.
+ */
+export type SeenStats = Record<string, { likes: number; comments: number; views: number }>;
+
+export function seenOf(stats: StatsMap): SeenStats {
+  const out: SeenStats = {};
+  for (const [id, s] of Object.entries(stats)) {
+    const t = totalOf(s);
+    if (hasStats(t)) out[id] = { likes: t.likes ?? 0, comments: t.comments ?? 0, views: t.views ?? 0 };
+  }
+  return out;
+}
+
+export interface News { likes: number; comments: number; views: number }
+
+/**
+ * Ce qui a bougé depuis la dernière visite du bilan. Rien la toute 1re fois (seen = null) :
+ * on ne fait pas apparaître d'un coup tous les j'aime passés comme « nouveaux ».
+ * Un chiffre qui baisse (j'aime retiré) compte 0, jamais en négatif.
+ */
+export function newsSince(stats: StatsMap, seen: SeenStats | null): News {
+  const out: News = { likes: 0, comments: 0, views: 0 };
+  if (!seen) return out;
+  for (const [id, now] of Object.entries(seenOf(stats))) {
+    const before = seen[id] ?? { likes: 0, comments: 0, views: 0 };
+    out.likes += Math.max(0, now.likes - before.likes);
+    out.comments += Math.max(0, now.comments - before.comments);
+    out.views += Math.max(0, now.views - before.views);
+  }
+  return out;
+}
+
+/** Le chiffre de la pastille rouge : les nouveaux j'aime et commentaires (les vues bougent tout le temps, elles n'allument rien). */
+export const newsBadge = (n: News) => n.likes + n.comments;
+
+/** « +18 % » quand les vues montent par rapport au mois d'avant ; rien sinon (pas de chiffre décourageant ni inventé). */
+export function viewsTrend(now: number | null, before: number | null): string | null {
+  if (now === null || before === null || before <= 0 || now <= before) return null;
+  return `+${Math.round(((now - before) / before) * 100)}\u00a0%`;
+}

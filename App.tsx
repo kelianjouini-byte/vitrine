@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,9 @@ import { AppProvider, TAB_ROUTES, TEAM_TAB, useApp } from './src/lib/store';
 import { colors, fonts, glassSurface } from './src/lib/theme';
 import { GlassBackground } from './src/components/GlassBackground';
 import { useSeason } from './src/components/SeasonDecor';
-import { GridIcon, HomeIcon, LogoMark, PeopleIcon, PlanningIcon, SendIcon } from './src/components/icons';
+import { ChartUpIcon, GridIcon, HomeIcon, LogoMark, PeopleIcon, PlanningIcon, SendIcon } from './src/components/icons';
+import { CountBadge } from './src/components/ui';
+import { newsBadge } from './src/lib/stats';
 import { Onboarding } from './src/screens/Onboarding';
 import { Home } from './src/screens/Home';
 import { Create } from './src/screens/Create';
@@ -132,17 +134,24 @@ function Splash() {
 }
 
 function TabBar() {
-  const { route, go, isPatron, canPublish, teamTab, team } = useApp();
+  const { route, go, isPatron, canPublish, teamTab, team, news } = useApp();
   const sendsToPatron = !isPatron && !canPublish;
   // Posts proposés par les employés : pastille rouge sur l'onglet « Mes employés ».
   const waiting = teamTab ? team?.pending ?? 0 : 0;
+  // Nouveaux j'aime et commentaires depuis la dernière visite du bilan : pastille rouge sur « Bilan ».
+  const fresh = newsBadge(news);
   const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
   const tabs = [
     { name: 'home' as const, label: 'Accueil', Icon: HomeIcon },
     { name: 'planning' as const, label: 'Planning', Icon: PlanningIcon },
     sendsToPatron ? { name: 'posts' as const, label: 'Mes envois', Icon: SendIcon } : { name: 'posts' as const, label: 'Mes posts', Icon: GridIcon },
+    { name: 'report' as const, label: 'Bilan', Icon: ChartUpIcon },
     ...(teamTab ? [{ name: 'team' as const, label: 'Employés', Icon: PeopleIcon }] : []),
   ];
+  // Petit téléphone avec 5 onglets : texte un peu plus petit, sur une seule ligne.
+  const tight = tabs.length >= 5 && win.width < 380;
+  const badge = (name: string) => (name === 'team' ? waiting : name === 'report' && route.name !== 'report' ? fresh : 0);
   return (
     // Barre d'onglets « flottante » en verre, posée au-dessus du fond.
     <View style={{ paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 12), paddingTop: 4 }}>
@@ -154,13 +163,13 @@ function TabBar() {
             <Pressable key={name} onPress={() => go({ name })} accessibilityRole="tab" accessibilityState={{ selected: active }} style={{ flex: 1, alignItems: 'center', gap: 4, minHeight: 52, justifyContent: 'center' }}>
               <View>
                 <Icon color={c} size={26} />
-                {name === 'team' && waiting > 0 && (
-                  <View accessibilityLabel={`${waiting} à valider`} style={{ position: 'absolute', top: -6, right: -12, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: '#D93B30', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
-                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800', fontFamily: fonts.body }}>{waiting > 9 ? '9+' : waiting}</Text>
+                {badge(name) > 0 && (
+                  <View style={{ position: 'absolute', top: -6, right: -12 }}>
+                    <CountBadge n={badge(name)} label={name === 'team' ? `${waiting} à valider` : `${fresh} nouveaux j'aime et commentaires`} />
                   </View>
                 )}
               </View>
-              <Text style={{ color: c, fontSize: 13, fontWeight: active ? '700' : '500', fontFamily: fonts.body }}>{label}</Text>
+              <Text numberOfLines={1} style={{ color: c, fontSize: tight ? 11.5 : 13, fontWeight: active ? '700' : '500', fontFamily: fonts.body }}>{tight && label === 'Mes posts' ? 'Posts' : label}</Text>
             </Pressable>
           );
         })}
