@@ -76,3 +76,12 @@ export function autoFailEmail(firstName: string, when: string, reason: string, p
 </div>`;
   return { subject: partly ? 'Votre post n\'est parti qu\'en partie' : 'Votre post n\'est pas parti', html, text };
 }
+
+/**
+ * Un post programmé dont l'heure n'est pas encore là (plus d'une minute d'avance) : publish-post le refuse
+ * sans confirmation explicite (« Oui, maintenant »), pour qu'un appui distrait ne l'envoie pas en avance.
+ */
+export function tooEarly(post: { status?: string | null; scheduled_at?: string | null } | null, now: Date): boolean {
+  if (!post || post.status !== 'scheduled' || !post.scheduled_at) return false;
+  return new Date(post.scheduled_at).getTime() > now.getTime() + 60_000;
+}

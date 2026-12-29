@@ -582,6 +582,8 @@ export interface PublishInput {
   imagePaths: string[];
   /** Clé d'idempotence : la même publication ne partira jamais deux fois. */
   idempotencyKey: string;
+  /** Post programmé pour plus tard : le commerçant a confirmé « Oui, maintenant » (sinon le serveur refuse). */
+  publishEarly?: boolean;
 }
 
 export async function publishPost(input: PublishInput): Promise<PublicationResult[]> {
@@ -592,6 +594,7 @@ export async function publishPost(input: PublishInput): Promise<PublicationResul
     platforms: input.platforms,
     image_paths: input.imagePaths,
     idempotency_key: input.idempotencyKey,
+    publish_early: input.publishEarly === true,
     // Le serveur rend la main tout de suite et finit l'envoi tout seul (« Publication envoyée »).
     background: true,
   });
@@ -669,6 +672,8 @@ export interface PublishReelInput {
   videoPath: string;
   coverPath: string | null;
   idempotencyKey: string;
+  /** Voir PublishInput.publishEarly. */
+  publishEarly?: boolean;
 }
 
 /** Publie un Reel (vidéo courte + légende) sur Instagram et Facebook. Le serveur finit l'envoi tout seul. */
@@ -681,6 +686,7 @@ export async function publishReel(input: PublishReelInput): Promise<PublicationR
     video_path: input.videoPath,
     cover_path: input.coverPath,
     idempotency_key: input.idempotencyKey,
+    publish_early: input.publishEarly === true,
     background: true,
   });
   return res.publications;

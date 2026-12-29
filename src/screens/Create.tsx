@@ -675,7 +675,7 @@ export function Create({ occasionId, initialPhoto, idea, plannedFor, note, alsoS
         </>
       ) : canPublish ? (
         <>
-          <Button title={alsoStory ? 'Publier le post et la story' : 'Publier maintenant'} disabled={blocked} onPress={publish} style={{ minHeight: 64 }} />
+          <Button title={alsoStory ? 'Publier le post et la story' : 'Publier maintenant'} disabled={blocked || busy} onPress={publish} style={{ minHeight: 64 }} />
           {!alsoStory && <SchedulePicker hour={prefs.hour} busy={busy} canAuto={isBackendConfigured} onSchedule={(day, choice) => keepForLater(day, 'day', choice)} />}
         </>
       ) : (

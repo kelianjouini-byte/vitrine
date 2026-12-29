@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AUTO_MAX_ATTEMPTS, autoAfterTry, autoDue, autoFailEmail, autoReason, autoTooLate } from '../supabase/functions/_shared/autoPublish.ts';
+import { AUTO_MAX_ATTEMPTS, autoAfterTry, autoDue, autoFailEmail, autoReason, autoTooLate, tooEarly } from '../supabase/functions/_shared/autoPublish.ts';
 import { mergePosts, type RemotePost } from '../src/lib/sync.ts';
 import { dayKey, readyReminder, scheduleSlots, scheduledTime, slotsLeft } from '../src/lib/planning.ts';
 import type { Post } from '../src/lib/types.ts';
@@ -132,4 +132,13 @@ test("programmer aujourd'hui : seules les heures pas encore passées", () => {
   assert.deepEqual(slotsLeft(slots, today, at(11, 55)).map((s) => s.hour), [18]);
   assert.deepEqual(slotsLeft(slots, today, at(17, 55)).map((s) => s.hour), []);
   assert.deepEqual(slotsLeft(slots, dayKey(new Date(2026, 11, 30)), at(20)).map((s) => s.hour), [10, 12, 18]);
+});
+
+test('un post programmé ne part pas en avance sans « Oui, maintenant »', () => {
+  const at = new Date('2026-12-29T16:16:56Z');
+  assert.equal(tooEarly({ status: 'scheduled', scheduled_at: '2026-12-29T17:00:00Z' }, at), true);
+  assert.equal(tooEarly({ status: 'scheduled', scheduled_at: '2026-12-29T16:17:30Z' }, at), false);
+  assert.equal(tooEarly({ status: 'draft', scheduled_at: '2026-12-29T17:00:00Z' }, at), false);
+  assert.equal(tooEarly({ status: 'scheduled', scheduled_at: null }, at), false);
+  assert.equal(tooEarly(null, at), false);
 });
