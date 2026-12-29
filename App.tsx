@@ -138,7 +138,7 @@ function TabBar() {
   const sendsToPatron = !isPatron && !canPublish;
   // Posts proposés par les employés : pastille rouge sur l'onglet « Mes employés ».
   const waiting = teamTab ? team?.pending ?? 0 : 0;
-  // Nouveaux j'aime et commentaires depuis la dernière visite du bilan : pastille rouge sur « Bilan ».
+  // Nouveaux j'aime et commentaires depuis la dernière visite du bilan : pastille verte sur « Bilan ».
   const fresh = newsBadge(news);
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
@@ -165,7 +165,7 @@ function TabBar() {
                 <Icon color={c} size={26} />
                 {badge(name) > 0 && (
                   <View style={{ position: 'absolute', top: -6, right: -12 }}>
-                    <CountBadge n={badge(name)} label={name === 'team' ? `${waiting} à valider` : `${fresh} nouveaux j'aime et commentaires`} />
+                    <CountBadge n={badge(name)} tone={name === 'team' ? 'red' : 'green'} label={name === 'team' ? `${waiting} à valider` : `${fresh} nouveaux j'aime et commentaires`} />
                   </View>
                 )}
               </View>

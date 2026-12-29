@@ -78,7 +78,7 @@ export function statsLine(s: Stats): string {
 
 /**
  * Chiffres déjà vus par le commerçant : posts -> j'aime, commentaires, vues (Instagram + Facebook réunis).
- * Gardé sur le téléphone quand il quitte « Mon bilan » : la pastille rouge ne montre que ce qui a bougé depuis.
+ * Gardé sur le téléphone quand il quitte « Mon bilan » : la pastille verte ne montre que ce qui a bougé depuis.
  */
 export type SeenStats = Record<string, { likes: number; comments: number; views: number }>;
 
@@ -110,7 +110,7 @@ export function newsSince(stats: StatsMap, seen: SeenStats | null): News {
   return out;
 }
 
-/** Le chiffre de la pastille rouge : les nouveaux j'aime et commentaires (les vues bougent tout le temps, elles n'allument rien). */
+/** Le chiffre de la pastille verte : les nouveaux j'aime et commentaires (les vues bougent tout le temps, elles n'allument rien). */
 export const newsBadge = (n: News) => n.likes + n.comments;
 
 /** « +18 % » quand les vues montent par rapport au mois d'avant ; rien sinon (pas de chiffre décourageant ni inventé). */

@@ -78,7 +78,7 @@ interface AppState {
   /** Likes, commentaires, vues des posts publiés (lus chez Instagram et Facebook). Vide sans connexion. */
   stats: StatsMap;
   refreshStats: () => Promise<void>;
-  /** Ce qui a bougé sur les réseaux depuis la dernière visite de « Mon bilan » (pastille rouge). */
+  /** Ce qui a bougé sur les réseaux depuis la dernière visite de « Mon bilan » (pastille verte). */
   news: News;
   /** Le commerçant a vu ses chiffres (il quitte « Mon bilan ») : la pastille s'éteint. */
   markStatsSeen: () => void;

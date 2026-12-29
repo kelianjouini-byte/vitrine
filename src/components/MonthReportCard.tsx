@@ -9,7 +9,7 @@ import { formatCount, newsBadge, viewsOf, viewsTrend } from '../lib/stats';
 
 /**
  * Petite carte « Mon bilan » de l'accueil : les vraies vues du mois (Instagram + Facebook), la hausse
- * par rapport au mois d'avant, et une pastille rouge quand il y a de nouveaux j'aime ou commentaires.
+ * par rapport au mois d'avant, et une pastille verte quand il y a de nouveaux j'aime ou commentaires.
  * Un appui ouvre l'onglet « Bilan ». Sans chiffre de Meta : le nombre de posts du mois (jamais de vue inventée).
  */
 export function MonthReportCard() {
@@ -40,7 +40,7 @@ export function MonthReportCard() {
           <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700', fontFamily: fonts.body }}>Mon bilan du mois</Text>
         )}
       </View>
-      {fresh > 0 && <CountBadge n={fresh} label={`${fresh} nouveaux j'aime et commentaires`} />}
+      {fresh > 0 && <CountBadge n={fresh} tone="green" label={`${fresh} nouveaux j'aime et commentaires`} />}
       <Chevron />
     </Card>
   );

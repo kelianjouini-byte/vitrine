@@ -26,7 +26,7 @@ type AdviceState =
 export function Report({ initialMonth }: { initialMonth?: Month }) {
   const { business, posts, back, go, stats, refreshStats, connections, isPatron, news, markStatsSeen, hasBack } = useApp();
   useEffect(() => { refreshStats(); }, [refreshStats]);
-  // En quittant le bilan, les chiffres sont « vus » : la pastille rouge s'éteint jusqu'aux prochaines nouveautés.
+  // En quittant le bilan, les chiffres sont « vus » : la pastille verte s'éteint jusqu'aux prochaines nouveautés.
   useEffect(() => () => markStatsSeen(), [markStatsSeen]);
   const connected = connections.some((c) => c.status === 'connected');
   const b = business!;
@@ -98,7 +98,7 @@ export function Report({ initialMonth }: { initialMonth?: Month }) {
       {s.inProgress && (news.views + news.likes + news.comments > 0) && (
         <Card style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <CountBadge />
+            <CountBadge tone="green" />
             <Body style={{ fontWeight: '700', flex: 1 }}>Nouveau depuis votre dernière visite</Body>
           </View>
           <View style={{ flexDirection: 'row' }}>
