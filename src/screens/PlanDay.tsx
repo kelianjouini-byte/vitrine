@@ -76,7 +76,7 @@ export function PlanDay({ day: key }: { day: string }) {
     }
   }
 
-  async function publishReady(p: Post) {
+  async function publishReady(p: Post, early = false) {
     if (!canPublish) return sendReady(p);
     setPublishing(true);
     setError(null);
@@ -89,10 +89,10 @@ export function PlanDay({ day: key }: { day: string }) {
         publications = (await approvePost(p.id, p.caption, p.hashtags)).publications;
       } else if (p.mediaType === 'video') {
         if (!p.videoPath) throw new FriendlyError("La vidéo de ce Reel n'est plus disponible. Préparez-le à nouveau.");
-        publications = await publishReel({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, videoPath: p.videoPath, coverPath: p.coverPath ?? null, idempotencyKey: key });
+        publications = await publishReel({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, videoPath: p.videoPath, coverPath: p.coverPath ?? null, idempotencyKey: key, publishEarly: early });
       } else {
         if (!p.imagePaths?.length) throw new FriendlyError("Les photos de ce post ne sont plus disponibles. Préparez-le à nouveau.");
-        publications = await publishPost({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, imagePaths: p.imagePaths, idempotencyKey: key });
+        publications = await publishPost({ postId: p.id, caption: p.caption, hashtags: p.hashtags, platforms: p.platforms, imagePaths: p.imagePaths, idempotencyKey: key, publishEarly: early });
       }
     } catch (e) {
       // Déjà en train de partir tout seul : on ne le renvoie pas, on ne dit pas « raté ».
@@ -227,7 +227,7 @@ export function PlanDay({ day: key }: { day: string }) {
             confirmNow ? (
               <Card style={{ gap: 10 }}>
                 <Body style={{ fontWeight: '700' }} center>{`Le publier tout de suite, au lieu de ${readyAt ? hourLabel(readyAt) : 'l\'heure prévue'} ?`}</Body>
-                <Button title="Oui, maintenant" onPress={() => { setConfirmNow(false); publishReady(ready); }} loading={publishing} disabled={switching} style={{ minHeight: 60 }} />
+                <Button title="Oui, maintenant" onPress={() => { setConfirmNow(false); publishReady(ready, true); }} loading={publishing} disabled={switching} style={{ minHeight: 60 }} />
                 <Button title="Non, à l'heure prévue" kind="ghost" onPress={() => setConfirmNow(false)} disabled={publishing} />
               </Card>
             ) : (

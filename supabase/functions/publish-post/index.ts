@@ -13,6 +13,7 @@ import { metaConfig } from '../_shared/meta.ts';
 import { readPlatforms } from '../_shared/publish.ts';
 import { publishSavedPost, retrySavedPublication } from '../_shared/publishCore.ts';
 import { needsApproval } from '../_shared/teamServer.ts';
+import { tooEarly } from '../_shared/autoPublish.ts';
 
 Deno.serve(handler(async (req) => {
   metaConfig(); // lève meta_not_configured si les secrets Meta manquent
@@ -33,6 +34,12 @@ Deno.serve(handler(async (req) => {
   // Photos envoyées par l'appli : le commerçant a pu les changer (ordre, ajout, retrait) après le texte.
   const reel = readReelPaths(body, userId);
   const paths = reel ? [] : readImagePaths(body, userId, false);
-  const publications = await publishSavedPost({ db, businessId: business.id, postId: String(body.post_id ?? ''), caption, hashtags, platforms, paths, reel, key, background: body.background === true, createdBy: userId });
+  // Programmé pour plus tard : il ne part pas en avance sans un « Oui, maintenant » du commerçant.
+  const postId = String(body.post_id ?? '');
+  const { data: planned } = await db.from('posts').select('status, scheduled_at').eq('id', postId).eq('business_id', business.id).maybeSingle();
+  if (tooEarly(planned, new Date()) && body.publish_early !== true) {
+    throw new HttpError(409, 'scheduled_later', "Ce post est programmé pour plus tard : il partira à l'heure prévue.");
+  }
+  const publications = await publishSavedPost({ db, businessId: business.id, postId, caption, hashtags, platforms, paths, reel, key, background: body.background === true, createdBy: userId });
   return json({ publications });
 }));

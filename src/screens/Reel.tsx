@@ -337,7 +337,7 @@ export function Reel({ video, alsoStory }: { video: Video; alsoStory?: boolean }
 
       {canPublish ? (
         <>
-          <Button title={alsoStory ? 'Publier le Reel et la story' : 'Publier le Reel'} disabled={writing || blocked} onPress={publish} style={{ minHeight: 64 }} />
+          <Button title={alsoStory ? 'Publier le Reel et la story' : 'Publier le Reel'} disabled={writing || blocked || keeping} onPress={publish} style={{ minHeight: 64 }} />
           {!alsoStory && <SchedulePicker hour={prefs.hour} busy={keeping} disabled={writing} canAuto={isBackendConfigured} onSchedule={scheduleReel} />}
         </>
       ) : (
