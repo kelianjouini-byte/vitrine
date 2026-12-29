@@ -1,3 +1,4 @@
+// POST { action: 'retry', post_id } -> renvoie la même publication (réseaux en échec seulement).
 // POST { post_id, caption, hashtags[], platforms[], image_paths[]?, video_path?, cover_path?, idempotency_key }
 // video_path : Reel (vidéo courte, texte et musique déjà dedans) ; cover_path : image tirée de la vidéo.
 // -> { publications: [{ platform, status, url, error, publishedAt }] }
@@ -10,7 +11,7 @@ import { requireMerchant } from '../_shared/db.ts';
 import { readImagePaths, readReelPaths } from '../_shared/photos.ts';
 import { metaConfig } from '../_shared/meta.ts';
 import { readPlatforms } from '../_shared/publish.ts';
-import { publishSavedPost } from '../_shared/publishCore.ts';
+import { publishSavedPost, retrySavedPublication } from '../_shared/publishCore.ts';
 import { needsApproval } from '../_shared/teamServer.ts';
 
 Deno.serve(handler(async (req) => {
@@ -19,6 +20,11 @@ Deno.serve(handler(async (req) => {
   needsApproval(member);
   await requireAccess(db, company);
   const body = await req.json().catch(() => ({}));
+  // « Réessayer » : la même publication (post, Reel ou story) repart avec ce qui est enregistré, sans doublon.
+  if (body.action === 'retry') {
+    const publications = await retrySavedPublication({ db, businessId: business.id, postId: String(body.post_id ?? ''), background: body.background === true });
+    return json({ publications });
+  }
   const platforms = readPlatforms(body.platforms);
   const caption = String(body.caption ?? '').trim().slice(0, 2000);
   const hashtags = (Array.isArray(body.hashtags) ? body.hashtags : []).map(String).slice(0, 30);

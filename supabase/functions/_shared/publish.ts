@@ -37,7 +37,8 @@ export async function sendToNetworks(opts: {
   idempotencyKey: string;
   /** Message d'erreur si les fichiers sont introuvables (null = tout va bien). */
   mediaError: string | null;
-  send: (platform: Platform, account: SocialAccount, token: string) => Promise<{ id: string; url: string | null }>;
+  /** again = ce réseau a déjà été tenté : vérifier d'abord que la publication n'est pas déjà en ligne. */
+  send: (platform: Platform, account: SocialAccount, token: string, again: boolean) => Promise<{ id: string; url: string | null }>;
 }): Promise<PublicationResult[]> {
   const { db, businessId, postId, platforms, idempotencyKey, mediaError, send } = opts;
 
@@ -69,7 +70,7 @@ export async function sendToNetworks(opts: {
     await log('publish_started', { attempt: pub.attempts + 1 });
     try {
       const token = await decrypt(account.encrypted_access_token);
-      const r = await send(platform, account, token);
+      const r = await send(platform, account, token, pub.attempts > 0);
       const now = new Date().toISOString();
       await db.from('post_publications').update({ status: 'published', platform_post_id: r.id, platform_post_url: r.url, published_at: now, error_message: null }).eq('id', pub.id);
       await log('published', { platform_post_id: r.id });
