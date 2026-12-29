@@ -4,7 +4,7 @@ import { Body, Button } from './ui';
 import { CheckIcon, ClockIcon, SendIcon } from './icons';
 import { colors, fonts } from '../lib/theme';
 import { useApp } from '../lib/store';
-import { DAY_NAMES, dayKey, dayLabel, parseDayKey, scheduleSlots, weekday } from '../lib/planning';
+import { DAY_NAMES, dayKey, dayLabel, parseDayKey, scheduleSlots, slotsLeft, weekday } from '../lib/planning';
 import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
 
 
@@ -60,7 +60,7 @@ function Step({ n, title }: { n: number; title: string }) {
 }
 
 /**
- * « Programmer » : un bouton, puis une frise des 7 prochains jours (à partir de demain : aujourd'hui, on publie tout de suite),
+ * « Programmer » : un bouton, puis les 7 prochains jours (aujourd'hui compris tant qu'il reste une heure : photo le matin, post à midi ou le soir),
  * avec les fêtes, les jours fériés et ce qui est déjà programmé. Puis l'heure (matin, midi, soir), et à chaque fois
  * le choix : « Il part tout seul » ou « Je le publie moi-même » (rappel, puis un appui).
  * canAuto = false (pas de serveur, ou employé qui envoie au patron) : seulement le rappel.
@@ -81,11 +81,20 @@ export function SchedulePicker({ hour, busy, disabled, canAuto, fixedDay, onSche
   const slots = useMemo(() => scheduleSlots(hour), [hour]);
   const [at, setAt] = useState(slots[0].hour);
   const [auto, setAuto] = useState<boolean | null>(null);
+  // Aujourd'hui est proposé tant qu'il reste au moins une heure (midi, le soir...).
+  const now = useMemo(() => new Date(), [open]);
+  const today = dayKey(now);
+  const todayOpen = slotsLeft(slots, today, now).length > 0;
   const nextDays = useMemo(() => Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i + 1);
+    const d = new Date(now);
+    d.setDate(d.getDate() + i + (todayOpen ? 0 : 1));
     return d;
-  }), []);
+  }), [now, todayOpen]);
+  const tomorrow = (() => { const d = new Date(now); d.setDate(d.getDate() + 1); return dayKey(d); })();
+  const relative = (k: string) => (k === today ? "Aujourd'hui" : k === tomorrow ? 'Demain' : '');
+  // Les heures de ce jour-là : aujourd'hui, celles qui sont passées sont grisées.
+  const left = day ? slotsLeft(slots, day, now) : slots;
+  const hourOf = left.some((s) => s.hour === at) ? at : left[0]?.hour ?? at;
   // Ce qui est déjà programmé, jour par jour : « Post prévu », « Reel prévu ».
   const planned = useMemo(() => {
     const m = new Map<string, string>();
@@ -114,8 +123,8 @@ export function SchedulePicker({ hour, busy, disabled, canAuto, fixedDay, onSche
   }, [business, nextDays]);
 
   if (!open) return <Button title="Programmer" kind="secondary" disabled={disabled} icon={<ClockIcon size={20} color={colors.green} />} onPress={() => setOpen(true)} />;
-  const dayName = day ? (fixedDay || day !== dayKey(nextDays[0]) ? DAY_NAMES[weekday(parseDayKey(day))].toLowerCase() : 'demain') : '';
-  const ready = !!day && (!canAuto || auto !== null);
+  const dayName = day ? (relative(day).toLowerCase() || DAY_NAMES[weekday(parseDayKey(day))].toLowerCase()) : '';
+  const ready = !!day && left.length > 0 && (!canAuto || auto !== null);
   return (
     <View style={{ gap: 12 }}>
       {!fixedDay && <Step n={1} title="Quel jour ?" />}
@@ -129,9 +138,9 @@ export function SchedulePicker({ hour, busy, disabled, canAuto, fixedDay, onSche
               const fete = occasions.get(k);
               return (
                 <Pressable key={k} onPress={() => setDay(k)} accessibilityRole="radio" accessibilityState={{ selected: on }}
-                  accessibilityLabel={[i === 0 ? 'Demain' : '', dayLabel(d), ...(fete ?? []), planned.get(k) ?? ''].filter(Boolean).join(', ')}
+                  accessibilityLabel={[relative(k), dayLabel(d), ...(fete ?? []), planned.get(k) ?? ''].filter(Boolean).join(', ')}
                   style={({ pressed }) => ({ flex: 1, minHeight: 72, borderRadius: 14, borderWidth: 2, borderColor: on ? colors.green : colors.border, backgroundColor: on ? colors.green : colors.white, alignItems: 'center', justifyContent: 'center', gap: 2, opacity: pressed ? 0.85 : 1 })}>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: on ? colors.white : colors.textSoft, fontFamily: fonts.body }}>{DAY_NAMES[weekday(d)].slice(0, 3)}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: on ? colors.white : colors.textSoft, fontFamily: fonts.body }}>{k === today ? 'Auj.' : DAY_NAMES[weekday(d)].slice(0, 3)}</Text>
                   <Text style={{ fontSize: 20, fontWeight: '700', color: on ? colors.white : colors.text, fontFamily: fonts.body }}>{d.getDate()}</Text>
                   <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: fete ? colors.orange : planned.has(k) ? (on ? colors.white : colors.green) : 'transparent' }} />
                 </Pressable>
@@ -140,7 +149,7 @@ export function SchedulePicker({ hour, busy, disabled, canAuto, fixedDay, onSche
           </View>
           {day && (
             <Body size={15} style={{ color: colors.greenDark, fontWeight: '600' }}>
-              {[`${day === dayKey(nextDays[0]) ? 'Demain, ' : ''}${dayLabel(parseDayKey(day)).toLowerCase()}`, ...(occasions.get(day) ?? []), planned.get(day) ?? ''].filter(Boolean).join(' · ')}
+              {[`${relative(day) ? `${relative(day)}, ` : ''}${dayLabel(parseDayKey(day)).toLowerCase()}`, ...(occasions.get(day) ?? []), planned.get(day) ?? ''].filter(Boolean).join(' · ')}
             </Body>
           )}
         </>
@@ -149,11 +158,12 @@ export function SchedulePicker({ hour, busy, disabled, canAuto, fixedDay, onSche
       <Step n={fixedDay ? 1 : 2} title="À quelle heure ?" />
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8 }}>
         {slots.map((s) => {
-          const on = at === s.hour;
+          const past = !left.includes(s);
+          const on = !past && hourOf === s.hour;
           return (
-            <Pressable key={s.label} onPress={() => setAt(s.hour)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${s.label}, ${s.hour} heures`}
-              style={({ pressed }) => ({ flex: 1, minHeight: 64, borderRadius: 14, borderWidth: 2, borderColor: on ? colors.green : colors.border, backgroundColor: on ? colors.greenSoft : colors.white, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
-              <Text style={{ fontSize: 14, color: on ? colors.greenDark : colors.textSoft, fontFamily: fonts.body }}>{s.label}</Text>
+            <Pressable key={s.label} onPress={() => setAt(s.hour)} disabled={past} accessibilityRole="radio" accessibilityState={{ selected: on, disabled: past }} accessibilityLabel={`${s.label}, ${s.hour} heures${past ? ', déjà passé' : ''}`}
+              style={({ pressed }) => ({ flex: 1, minHeight: 64, borderRadius: 14, borderWidth: 2, borderColor: on ? colors.green : colors.border, backgroundColor: on ? colors.greenSoft : colors.white, alignItems: 'center', justifyContent: 'center', opacity: past ? 0.4 : pressed ? 0.85 : 1 })}>
+              <Text style={{ fontSize: 14, color: on ? colors.greenDark : colors.textSoft, fontFamily: fonts.body }}>{past ? 'Passé' : s.label}</Text>
               <Text style={{ fontSize: 19, fontWeight: '700', color: on ? colors.greenDark : colors.text, fontFamily: fonts.body }}>{`${s.hour} h`}</Text>
             </Pressable>
           );
@@ -166,11 +176,11 @@ export function SchedulePicker({ hour, busy, disabled, canAuto, fixedDay, onSche
           <PublishModeChoice value={auto} onChange={setAuto} />
         </>
       ) : (
-        <Body soft size={15}>{`À ${at} h, Vitrine vous le rappelle.`}</Body>
+        <Body soft size={15}>{`À ${hourOf} h, Vitrine vous le rappelle.`}</Body>
       )}
 
-      <Button title={!day ? 'Touchez un jour' : !ready ? 'Choisissez « comment »' : `Programmer · ${dayName} ${at} h`} icon={<CheckIcon size={20} />}
-        disabled={!ready || disabled} loading={busy} onPress={() => onSchedule(day!, { hour: at, auto: canAuto && auto === true })} style={{ minHeight: 60 }} />
+      <Button title={!day ? 'Touchez un jour' : !left.length ? 'Choisissez un autre jour' : !ready ? 'Choisissez « comment »' : `Programmer · ${dayName} ${hourOf} h`} icon={<CheckIcon size={20} />}
+        disabled={!ready || disabled} loading={busy} onPress={() => onSchedule(day!, { hour: hourOf, auto: canAuto && auto === true })} style={{ minHeight: 60 }} />
       {!fixedDay && <Button title="Annuler" kind="ghost" disabled={busy} onPress={() => { setOpen(false); setDay(null); setAuto(null); }} />}
     </View>
   );
