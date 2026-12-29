@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { Body, Button, Card, Chip, Field, Label } from './ui';
+import { Body, Button, Chip, Field } from './ui';
 import { PlusIcon, TrashIcon } from './icons';
 import { colors, fonts } from '../lib/theme';
 import { useApp } from '../lib/store';
@@ -13,7 +13,7 @@ const daysIn = (month: number, year = 2028) => new Date(year, month, 0).getDate(
 
 /**
  * « Mes dates à moi » : le commerçant ajoute ses propres dates (anniversaire de la boutique, braderie, fête du village, congés).
- * Elles deviennent des occasions comme les autres : dans « Vos fêtes », le planning et les rappels.
+ * Elles deviennent des occasions comme les autres : dans le planning et les rappels. Affiché dans un volet du planning.
  */
 export function MyDates() {
   const { business, saveBusiness } = useApp();
@@ -44,11 +44,9 @@ export function MyDates() {
   const remove = (id: string) => saveBusiness({ ...b, myDates: list.filter((d) => d.id !== id) });
 
   return (
-    <View style={{ gap: 10 }}>
-      <Label>Mes dates à moi</Label>
-      <Card style={{ gap: 12 }}>
+    <View style={{ gap: 12 }}>
         {list.length === 0 && !adding && (
-          <Body soft size={15}>Anniversaire de la boutique, braderie, fête du village, congés... Ajoutez vos dates : Vitrine vous les rappelle, comme les fêtes.</Body>
+          <Body soft size={15}>Braderie, anniversaire de la boutique, congés... Vitrine vous les rappelle.</Body>
         )}
         {list.map((d) => (
           <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -81,7 +79,13 @@ export function MyDates() {
         ) : (
           <Button title="Ajouter une date" kind="secondary" icon={<PlusIcon size={20} color={colors.green} />} onPress={() => setAdding(true)} />
         )}
-      </Card>
     </View>
   );
+}
+
+/** Résumé d'une ligne pour le volet fermé. */
+export function myDatesSummary(list: MyDate[] | undefined): string {
+  const n = list?.length ?? 0;
+  if (n === 0) return 'Braderie, congés, anniversaire...';
+  return n === 1 ? list![0].name : `${n} dates`;
 }

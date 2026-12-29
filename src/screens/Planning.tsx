@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Badge, Body, Card, Chevron, ClosedDaysPicker, Label, PostThumb, Title } from '../components/ui';
-import { BackIcon, ChevronIcon } from '../components/icons';
+import { Badge, Body, Card, Chevron, ClosedDaysPicker, Fold, PostThumb, Title } from '../components/ui';
+import { BackIcon, CalendarIcon, ChevronIcon, LockIcon, StarIcon } from '../components/icons';
 import { colors, fonts, glassSurface, radius } from '../lib/theme';
 import { useApp } from '../lib/store';
 import { upcomingEvents, upcomingHolidays, usefulDates } from '../lib/events';
-import { MyDates } from '../components/MyDates';
-import { UpcomingDates } from '../components/UpcomingDates';
+import { MyDates, myDatesSummary } from '../components/MyDates';
+import { nextDateSummary, UpcomingDates } from '../components/UpcomingDates';
 import { buildWeek, dayKey, DAY_NAMES, postsOfDay, WEEK_GOAL, weekCount, weekday, weekLabel, weekStart, type PlanDay } from '../lib/planning';
 
 export const KIND_BADGE = {
@@ -31,7 +31,7 @@ export function Planning() {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }}>
       <Title size={30}>Ma semaine</Title>
-      <Body soft>{isPatron ? 'Votre semaine, jour par jour. Touchez un jour pour programmer un post.' : `La semaine de la boutique, jour par jour. Touchez un jour pour préparer un post pour ${team?.ownerFirstName || 'votre patron'}.`}</Body>
+      {!isPatron && <Body soft>{`Touchez un jour pour préparer un post pour ${team?.ownerFirstName || 'votre patron'}.`}</Body>}
 
       <View style={{ ...glassSurface, borderRadius: radius.lg - 2, flexDirection: 'row', alignItems: 'center', padding: 6 }}>
         <WeekArrow dir="prev" disabled={offset <= -4} onPress={() => setOffset(offset - 1)} />
@@ -55,19 +55,28 @@ export function Planning() {
         <DayRow key={d.key} day={d} isToday={d.key === today} past={d.key < today} posts={postsOfDay(posts, d.key)} onPress={() => go({ name: 'planDay', day: d.key })} />
       ))}
 
-      {/* Réglages de la boutique : le patron les choisit, les employés les voient dans le planning. */}
-      {isPatron && <>
-        <Label>Vos jours de fermeture</Label>
-        <Card style={{ gap: 10 }}>
-          <Body soft size={15}>Vitrine n'y conseille rien : ce sont vos jours de repos.</Body>
-          <ClosedDaysPicker value={closed} onChange={(next) => saveBusiness({ ...b, closedDays: next })} />
-        </Card>
-
-        <MyDates />
-      </>}
-      <UpcomingDates />
+      {/* Le reste est replié : une ligne chacun, on ouvre seulement ce qui intéresse (demande de Kelian, 29 déc. 2026). */}
+      <View style={{ gap: 10, marginTop: 8 }}>
+        <Fold tone="orange" icon={<CalendarIcon size={22} color={colors.orangeText} />} title="Fêtes et dates à venir" summary={nextDateSummary(b)}>
+          <UpcomingDates />
+        </Fold>
+        {/* Réglages de la boutique : le patron les choisit, les employés les voient dans le planning. */}
+        {isPatron && <>
+          <Fold icon={<LockIcon size={22} color={colors.green} />} title="Jours de fermeture" summary={closedSummary(closed)}>
+            <ClosedDaysPicker value={closed} onChange={(next) => saveBusiness({ ...b, closedDays: next })} />
+          </Fold>
+          <Fold icon={<StarIcon size={22} color={colors.green} />} title="Mes dates à moi" summary={myDatesSummary(b.myDates)}>
+            <MyDates />
+          </Fold>
+        </>}
+      </View>
     </ScrollView>
   );
+}
+
+function closedSummary(days: number[]): string {
+  if (days.length === 0) return 'Ouvert tous les jours';
+  return [...days].sort().map((d) => DAY_NAMES[d]).join(', ');
 }
 
 function WeekArrow({ dir, disabled, onPress }: { dir: 'prev' | 'next'; disabled: boolean; onPress: () => void }) {
@@ -88,7 +97,7 @@ function Counter({ value, goal, one, many, feminine }: { value: number; goal: nu
   const big = value === 0 ? `${goal} ${goal > 1 ? many : one}` : `${value} sur ${goal}`;
   const e = feminine ? 'es' : 's';
   // Compte les posts publiés ET programmés : « prêts », pas « faits » (un post programmé n'est pas encore parti).
-  const small = value === 0 ? `conseillé${e} cette semaine` : done ? 'Bravo, objectif atteint' : `${many} prêt${e} cette semaine`;
+  const small = value === 0 ? `conseillé${e}` : done ? 'Objectif atteint' : `prêt${e}`;
   return (
     <View style={{ ...glassSurface, flex: 1, borderRadius: radius.md, padding: 12, gap: 2 }}>
       <Text style={{ fontFamily: fonts.title, fontSize: 20, fontWeight: '700', color: done ? colors.green : colors.text }}>{big}</Text>
@@ -108,7 +117,7 @@ function DayRow({ day, isToday, past, posts, onPress }: { day: PlanDay; isToday:
   const text = shown
     ? (shown.kind === 'story' ? (shown.mediaType === 'video' ? 'Story vidéo' : 'Story photo') : shown.caption.split('\n')[0].slice(0, 60))
     : day.kind === 'rest'
-      ? (day.holiday ? 'Jour férié : fermé' : day.closed ? 'Boutique fermée' : 'Pas besoin de publier ce jour-là')
+      ? (day.holiday ? 'Jour férié : fermé' : day.closed ? 'Boutique fermée' : 'Rien à publier')
       : day.idea?.title ?? '';
   const line = gone ? 'Jour passé' : text;
   const dim = day.kind === 'rest' && !shown;
