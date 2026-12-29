@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { Badge, Body, Button, Card, IconTile, Label, Notice, PostThumb, Title, BackButton } from '../components/ui';
+import { Badge, CountBadge, Body, Button, Card, IconTile, Label, Notice, PostThumb, Title, BackButton } from '../components/ui';
 import { ReferralAsk } from '../components/ReferralAsk';
 import { BulbIcon, CameraIcon, ChartUpIcon, ClockIcon, EyeIcon, HeartIcon, MessageIcon, RefreshIcon, StarIcon, VideoIcon } from '../components/icons';
 import { colors, fonts, glass, greenGradient, radius } from '../lib/theme';
@@ -24,8 +24,10 @@ type AdviceState =
 
 /** « Mon bilan » : les vrais chiffres du mois, la comparaison avec le mois d'avant et un conseil. */
 export function Report({ initialMonth }: { initialMonth?: Month }) {
-  const { business, posts, back, go, stats, refreshStats, connections, isPatron } = useApp();
+  const { business, posts, back, go, stats, refreshStats, connections, isPatron, news, markStatsSeen, hasBack } = useApp();
   useEffect(() => { refreshStats(); }, [refreshStats]);
+  // En quittant le bilan, les chiffres sont « vus » : la pastille verte s'éteint jusqu'aux prochaines nouveautés.
+  useEffect(() => () => markStatsSeen(), [markStatsSeen]);
   const connected = connections.some((c) => c.status === 'connected');
   const b = business!;
   const current = monthOf(new Date());
@@ -33,7 +35,7 @@ export function Report({ initialMonth }: { initialMonth?: Month }) {
   const [month, setMonth] = useState<Month>(initialMonth ?? current);
   const s = useMemo(() => summarize(posts, month), [posts, month]);
   // Vrais chiffres Instagram + Facebook (null = pas encore connu, jamais estimé).
-  // « Clients touchés » = toutes les vues du mois, Instagram et Facebook réunis (choix de Kelian, 11 nov.).
+  // « Vos vues » = toutes les vues du mois, Instagram et Facebook réunis (une vue n'est pas une personne : « Clients touchés » renommé le 29 déc.).
   const viewsPosts = useMemo(() => viewsOf(s.posts, stats), [s.posts, stats]);
   const viewsStories = useMemo(() => viewsOf(s.stories, stats), [s.stories, stats]);
   const viewsTotal = viewsPosts === null && viewsStories === null ? null : (viewsPosts ?? 0) + (viewsStories ?? 0);
@@ -77,8 +79,8 @@ export function Report({ initialMonth }: { initialMonth?: Month }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 40 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <BackButton onPress={back} />
-        <Title size={24} style={{ flex: 1 }}>Mon bilan</Title>
+        {hasBack && <BackButton onPress={back} />}
+        <Title size={hasBack ? 24 : 30} style={{ flex: 1 }}>Mon bilan</Title>
         <ChartUpIcon size={26} color={colors.green} />
       </View>
 
@@ -92,11 +94,28 @@ export function Report({ initialMonth }: { initialMonth?: Month }) {
         <MonthArrow label="›" a11y="Mois suivant" enabled={canGoNext} onPress={() => setMonth(addMonths(month, 1))} />
       </View>
 
+      {/* 0. Ce qui a bougé depuis la dernière visite : seulement du vrai, et seulement s'il y a du nouveau. */}
+      {s.inProgress && (news.views + news.likes + news.comments > 0) && (
+        <Card style={{ gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <CountBadge tone="green" />
+            <Body style={{ fontWeight: '700', flex: 1 }}>Nouveau depuis votre dernière visite</Body>
+          </View>
+          <View style={{ flexDirection: 'row' }}>
+            {[
+              { n: news.views, label: news.views > 1 ? 'vues' : 'vue' },
+              { n: news.likes, label: "j'aime" },
+              { n: news.comments, label: news.comments > 1 ? 'commentaires' : 'commentaire' },
+            ].filter((x) => x.n > 0).map((x, i) => <MiniStat key={x.label} value={`+${formatCount(x.n)}`} label={x.label} divider={i > 0} />)}
+          </View>
+        </Card>
+      )}
+
       {/* 1. Le chiffre qui compte le plus pour le commerçant (choix de Kelian) : combien de clients l'ont vu. Jamais estimé. */}
       <View style={{ ...greenGradient, borderRadius: radius.lg, padding: 20, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <EyeIcon size={26} color={colors.white} />
-          <Text style={{ color: colors.white, fontSize: 20, fontWeight: '700', fontFamily: fonts.body, flex: 1 }}>Clients touchés</Text>
+          <Text style={{ color: colors.white, fontSize: 20, fontWeight: '700', fontFamily: fonts.body, flex: 1 }}>Vos vues</Text>
         </View>
         {viewsTotal !== null ? (
           <>
@@ -210,7 +229,7 @@ export function Report({ initialMonth }: { initialMonth?: Month }) {
 /** Bilan d'un nouveau client : ce qu'il verra ici dès son premier post, sans chiffres vides. */
 function FirstReport({ onPublish, connected, onConnect }: { onPublish: () => void; connected: boolean; onConnect: () => void }) {
   const items: [React.ReactNode, string, string][] = [
-    [<EyeIcon key="e" size={22} color={colors.orangeText} />, 'Les clients touchés', 'Combien de personnes ont vu vos publications.'],
+    [<EyeIcon key="e" size={22} color={colors.orangeText} />, 'Vos vues', 'Combien de fois vos publications ont été vues.'],
     [<CameraIcon key="c" size={22} color={colors.green} />, 'Vos posts et stories du mois', 'Tout ce que vous avez publié, en un coup d\'œil.'],
     [<HeartIcon key="h" size={22} color={colors.orangeText} fill={colors.orange} />, 'Ce que vos clients ont aimé', 'Les j\'aime, les commentaires et votre meilleur post.'],
     [<ClockIcon key="t" size={22} color={colors.green} />, 'Le temps gagné', 'Et un conseil pour le mois suivant.'],
@@ -275,7 +294,7 @@ function Reaction({ icon, value, label, connected }: { icon: React.ReactNode; va
   );
 }
 
-/** Une part des « clients touchés » (posts ou stories), sur le fond vert. */
+/** Une part des « vues » (posts ou stories), sur le fond vert. */
 function HeroPart({ label, value }: { label: string; value: number | null }) {
   return (
     <View style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: radius.sm + 2, paddingVertical: 10, paddingHorizontal: 12 }}>

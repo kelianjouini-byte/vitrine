@@ -299,3 +299,18 @@ export function PostThumb({ post, width, height }: { post: Post; width: number; 
     </View>
   );
 }
+
+/**
+ * Pastille avec un chiffre. Rouge : quelque chose à faire (posts à valider). Verte : une bonne nouvelle
+ * (nouveaux j'aime et commentaires, choix de Kelian). Sans chiffre : simple point.
+ */
+export function CountBadge({ n, label, tone = 'red' }: { n?: number; label?: string; tone?: 'red' | 'green' }) {
+  const bg = tone === 'green' ? colors.green : '#D93B30';
+  return n ? (
+    <View accessibilityLabel={label} style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
+      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800', fontFamily: fonts.body }}>{n > 9 ? '9+' : n}</Text>
+    </View>
+  ) : (
+    <View accessibilityLabel={label} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: bg }} />
+  );
+}
